@@ -4,6 +4,7 @@ import dspy # type: ignore[import-untyped]
 
 allowed_commands_starts_with = {
     "kubectl get": "Get information about resources", 
+    "kubectl logs": "Get logs for a resource",
     "kubectl describe": "Get detailed information about a resource",
     "kubectl config get-": "Get kubeconfig information (clusters, contexts, users)"
 }

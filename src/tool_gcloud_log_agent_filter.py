@@ -141,7 +141,7 @@ def gcloud_logging_read_command(
     ignore_filter_part = " AND NOT (" + " OR ".join(f'"{id}"' for id in ignore_ids) + ")"
     filter_str = f'({query}) AND timestamp>="{start_time}" AND timestamp<="{end_time}" {ignore_filter_part}'
     
-    logging.info(f"Fetching logs for project {project_id} with filter: {filter_str}")
+    logging.info(f"Fetching logs for project {project_id} and query '{query}' leading to filter: {filter_str}")
     logging.info(f"AI analysis goal: {ai_analyse_for_goal}")
     
     try:

@@ -80,6 +80,10 @@ pods (po), services (svc), deployments (deploy), replicasets (rs), daemonsets (d
 - kubectl get ingress --all-namespaces (get ingresses)
 - kubectl get networkpolicy --all-namespaces (get network policies)
 
+
+#### Logs:
+- kubectl logs fluentbit-gke-swjwz -n kube-system -c fluentbit --previous
+
 ### Analysis Tips:
 1. Start broad with 'kubectl get all --all-namespaces' for overview
 2. Use labels for filtering resources

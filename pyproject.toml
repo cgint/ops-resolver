@@ -6,12 +6,12 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
     "pydantic",
     "python-dotenv",
-    "dspy>=3.0.0b3",
+    "dspy",
     "google-cloud-logging"
 ]
 
-[tool.uv]
-dev-dependencies = [
+[dependency-groups]
+dev = [
     "mypy>=1.17.0",
     "pytest",
     "ruff>=0.12.5",

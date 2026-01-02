@@ -119,11 +119,18 @@ def kubectl_shell(command: str) -> str:
             shell=True,
             capture_output=True,
             text=True,
-            check=True
+            check=True,
+            timeout=20  # 20 second timeout to prevent hanging on input prompts
         )
         output = f"Stdout:\n{result.stdout}\nStderr:\n{result.stderr}"
         logging.info(f"Command output:\n{output[:10000]}\n\n  Output-Stats: (len={len(output)}, lines={len(output.splitlines())})")
         return output
+    except subprocess.TimeoutExpired as e:
+        stdout = e.stdout.decode() if e.stdout else ''
+        stderr = e.stderr.decode() if e.stderr else ''
+        error_message = f"Command timed out after 60 seconds. This may indicate the command is waiting for input or is stuck.\nPartial stdout:\n{stdout}\nPartial stderr:\n{stderr}"
+        logging.error(error_message)
+        return error_message
     except subprocess.CalledProcessError as e:
         # If the command returns a non-zero exit code, it's an error
         error_message = f"Command failed with exit code {e.returncode}.\nStdout:\n{e.stdout}\nStderr:\n{e.stderr}"

@@ -55,14 +55,13 @@ def setup_gcp_context(project: str | None, cluster: str | None) -> None:
         ], check=True)
         print(f"Switched to K8s cluster: {cluster}")
 
-def main(goal: str, project: str | None = None, cluster: str | None = None) -> None:
+def main(goal: str, project: str | None = None, cluster: str | None = None, interactive: bool = False) -> None:
     """
     Main function to run the Kubernetes ReAct AI agent using DSPy.
     """
     log_filename = setup_logging()
 
     setup_gcp_context(project, cluster)
-    
     
     OPS_RESOLVER_INSTRUCTIONS = f"""
 You are a DevOps expert agent.
@@ -88,38 +87,50 @@ The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"
         signature=signature
         )
     
-    logging.info(f"Goal: {goal}\n")
+    current_goal = goal
+    history = []
 
-    # Run the agent
-    processing_start_time = datetime.now()
-    tracked_usage_metadata = None
-    try:
-        response = agent(question=goal)
-        tracked_usage_metadata = response.get_lm_usage()
-        
-        # Extract the final answer
-        final_answer = response.answer
-        
-    except Exception as e:
-        error_msg = f"Error running agent: {str(e)}"
-        final_answer = error_msg
-        logging.error(error_msg)
-        print(error_msg)
+    while True:
+        logging.info(f"Goal: {current_goal}\n")
+        print(f"\n>>> Mission: {current_goal}")
 
-    processing_end_time = datetime.now()
-    processing_duration_seconds = (processing_end_time - processing_start_time).total_seconds()
-    logging.info(f"\n\nProcessing duration: {processing_duration_seconds} seconds")
-        
-    # The final output is printed to the console
-    logging.info(f"\n\nFull LM History:\n{str(gemini.history)}")
-    tracked_usage_output = json.dumps(tracked_usage_metadata, indent=2) if tracked_usage_metadata else "No token usage metadata available"
-    logging.info(f"\n\nToken usage:\n{tracked_usage_output}")
-    logging.info(f"\n\nOutcome:\n{final_answer}")
+        # Run the agent
+        processing_start_time = datetime.now()
+        tracked_usage_metadata = None
+        try:
+            # Combine history with the current goal for follow-up questions
+            full_question = current_goal
+            if history:
+                full_question = "Context from previous turns:\n" + "\n".join(history) + f"\n\nFollow-up question: {current_goal}"
 
-    final_answer_output_md = f"""
+            response = agent(question=full_question)
+            tracked_usage_metadata = response.get_lm_usage()
+            
+            # Extract the final answer
+            final_answer = response.answer
+            
+        except Exception as e:
+            error_msg = f"Error running agent: {str(e)}"
+            final_answer = error_msg
+            logging.error(error_msg)
+            print(error_msg)
+
+        processing_end_time = datetime.now()
+        processing_duration_seconds = (processing_end_time - processing_start_time).total_seconds()
+        logging.info(f"\n\nProcessing duration: {processing_duration_seconds} seconds")
+            
+        # The final output is printed to the console
+        logging.info(f"\n\nFull LM History:\n{str(gemini.history)}")
+        tracked_usage_output = json.dumps(tracked_usage_metadata, indent=2) if tracked_usage_metadata else "No token usage metadata available"
+        logging.info(f"\n\nToken usage:\n{tracked_usage_output}")
+        logging.info(f"\n\nOutcome:\n{final_answer}")
+
+        print(f"\nOutcome:\n{final_answer}")
+
+        final_answer_output_md = f"""
 # Mission to accomplish
 
-{goal}
+{current_goal}
 
 # Outcome
 
@@ -133,10 +144,32 @@ Token usage:
 {tracked_usage_output}
 ```
 """
-    with open(log_filename.replace(".log", ".final_answer.md"), "w") as f:
-        f.write(final_answer_output_md)
-    
-    print(f"\nFull conversation history logged to: {log_filename}")
+        # Save each turn to a separate file or append? Let's use timestamped individual ones for now
+        answer_file = log_filename.replace(".log", f".{len(history)//2}.final_answer.md")
+        with open(answer_file, "w") as f:
+            f.write(final_answer_output_md)
+        
+        if not interactive:
+            print(f"\nFull conversation history logged to: {log_filename}")
+            break
+        
+        # Add to history for context in next turn
+        history.append(f"Q: {current_goal}")
+        history.append(f"A: {final_answer}")
+
+        try:
+            next_goal = input("\n>>> Follow-up question (or 'exit' to quit): ").strip()
+            if next_goal.lower() in ["exit", "quit", "q"]:
+                print(f"\nFull conversation history logged to: {log_filename}")
+                break
+            if not next_goal:
+                # If user just presses enter, maybe they want to exit or just retry? 
+                # Let's ask again.
+                continue
+            current_goal = next_goal
+        except KeyboardInterrupt:
+            print(f"\nFull conversation history logged to: {log_filename}")
+            break
 
 if __name__ == "__main__":
     
@@ -146,6 +179,7 @@ if __name__ == "__main__":
     parser.add_argument("-c", "--cluster", type=str, help="K8s cluster to use (requires -p)")
     parser.add_argument("-a", "--all", type=str, dest="all_value", help="Shorthand: set both project and cluster to this value")
     parser.add_argument("-m", "--mission", type=str, help="Override the default goal/mission for the agent")
+    parser.add_argument("-i", "--interactive", action="store_true", help="Run in interactive mode to allow follow-up questions")
     args = parser.parse_args()
     
     # Resolve project and cluster from arguments
@@ -168,4 +202,4 @@ if __name__ == "__main__":
     default_goal = "What are the max allowed pods per node-pool in the cluster?"
     goal = args.mission if args.mission else default_goal
     
-    main(goal, project, cluster)
+    main(goal, project, cluster, interactive=args.interactive)

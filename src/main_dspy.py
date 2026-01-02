@@ -15,6 +15,44 @@ class HistoryItem(BaseModel):
     question: str
     answer: str
 
+def parse_history_file(path: str) -> HistoryItem:
+    """Parses a HistoryItem from a final_answer.md file."""
+    with open(path, "r") as f:
+        content = f.read()
+    
+    # Simple extraction based on the known format
+    try:
+        mission_part = content.split("# Mission to accomplish")[1].split("# Outcome")[0].strip()
+        outcome_part = content.split("# Outcome")[1].split("# Metadata")[0].strip()
+        return HistoryItem(question=mission_part, answer=outcome_part)
+    except IndexError:
+        logging.error(f"Failed to parse history file: {path}. Ensure it follows the expected format.")
+        raise ValueError(f"Invalid history file format: {path}")
+
+def load_history_from_files(paths: List[str]) -> List[HistoryItem]:
+    """Loads and sorts history from multiple markdown files."""
+    # Sort files by their index if possible (e.g., .0., .1.)
+    def extract_index(path: str) -> int:
+        try:
+            # Look for patterns like .0. or .10.
+            parts = path.split(".")
+            for i, p in enumerate(parts):
+                if p.isdigit() and i > 0 and parts[i+1] == "final_answer":
+                    return int(p)
+        except (ValueError, IndexError):
+            pass
+        return 0
+
+    sorted_paths = sorted(paths, key=extract_index)
+    history = []
+    for p in sorted_paths:
+        try:
+            history.append(parse_history_file(p))
+            logging.info(f"Loaded history from: {p}")
+        except Exception as e:
+            print(f"Warning: Skipping {p} due to error: {e}")
+    return history
+
 def setup_logging() -> str:
     """Sets up a file-based logger for the application."""
     log_filename = f"logs/dspy-log-{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}.log"
@@ -62,145 +100,312 @@ def setup_gcp_context(project: str | None, cluster: str | None) -> None:
         ], check=True)
         print(f"Switched to K8s cluster: {cluster}")
 
-def main(goal: str, project: str | None = None, cluster: str | None = None, interactive: bool = False) -> None:
+def main(goal: str | None, project: str | None = None, cluster: str | None = None, interactive: bool = False, resume_files: List[str] | None = None) -> None:
+
     """
+
     Main function to run the Kubernetes ReAct AI agent using DSPy.
+
     """
+
     log_filename = setup_logging()
 
+
+
     setup_gcp_context(project, cluster)
-    
-    OPS_RESOLVER_INSTRUCTIONS = f"""
-You are a DevOps expert agent.
-Your task is to use the provided tools to analyze the cluster and logs based on the user's request.
 
-Think about what commands you need to run. After executing a command, observe the output and decide on the next step.
-When you have gathered enough information to answer the user's request, provide a final, comprehensive answer.
-Start with a short conclusion on the most critical information you have gathered.
-After that, provide a detailed answer to the user's request.
-
-The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")}.
-    """
-    signature = dspy.Signature(
-            "history: List[HistoryItem], question: str -> answer: str",
-            instructions=OPS_RESOLVER_INSTRUCTIONS
-        )
-    tools = [
-        get_kubectl_shell_tool(),
-        get_gcloud_logging_read_command_tool(),
-        ]
-    agent = dspy.ReAct(
-        tools=tools,
-        signature=signature
-        )
     
-    current_goal = goal
+
+    # Load history if requested
+
     history: List[HistoryItem] = []
 
+    if resume_files:
+
+        history = load_history_from_files(resume_files)
+
+        # If resuming without a specific new mission, we MUST go into interactive mode
+
+        if not goal:
+
+            interactive = True
+
+
+
+    OPS_RESOLVER_INSTRUCTIONS = f"""
+
+You are a DevOps expert agent.
+
+Your task is to use the provided tools to analyze the cluster and logs based on the user's request.
+
+
+
+Think about what commands you need to run. After executing a command, observe the output and decide on the next step.
+
+When you have gathered enough information to answer the user's request, provide a final, comprehensive answer.
+
+Start with a short conclusion on the most critical information you have gathered.
+
+After that, provide a detailed answer to the user's request.
+
+
+
+The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")}.
+
+    """
+
+    signature = dspy.Signature(
+
+            "history: List[HistoryItem], question: str -> answer: str",
+
+            instructions=OPS_RESOLVER_INSTRUCTIONS
+
+        )
+
+    tools = [
+
+        get_kubectl_shell_tool(),
+
+        get_gcloud_logging_read_command_tool(),
+
+        ]
+
+    agent = dspy.ReAct(
+
+        tools=tools,
+
+        signature=signature
+
+        )
+
+    
+
+    current_goal = goal
+
+
+
     while True:
+
+        # If we have no goal yet (e.g. just resumed), ask for one
+
+        if not current_goal:
+
+            try:
+
+                current_goal = input("\n>>> Mission (or 'exit' to quit): ").strip()
+
+                if not current_goal or current_goal.lower() in ["exit", "quit", "q"]:
+
+                    break
+
+            except (EOFError, KeyboardInterrupt):
+
+                break
+
+
+
         logging.info(f"Goal: {current_goal}\n")
+
         print(f"\n>>> Mission: {current_goal}")
 
+
+
         # Run the agent
+
         processing_start_time = datetime.now()
+
         tracked_usage_metadata = None
+
         try:
+
             response = agent(history=history, question=current_goal)
+
             tracked_usage_metadata = response.get_lm_usage()
+
             
+
             # Extract the final answer
+
             final_answer = response.answer
+
             
+
         except Exception as e:
+
             error_msg = f"Error running agent: {str(e)}"
+
             final_answer = error_msg
+
             logging.error(error_msg)
+
             print(error_msg)
 
+
+
         processing_end_time = datetime.now()
+
         processing_duration_seconds = (processing_end_time - processing_start_time).total_seconds()
+
         logging.info(f"\n\nProcessing duration: {processing_duration_seconds} seconds")
+
             
+
         # The final output is printed to the console
+
         logging.info(f"\n\nFull LM History:\n{str(gemini.history)}")
+
         tracked_usage_output = json.dumps(tracked_usage_metadata, indent=2) if tracked_usage_metadata else "No token usage metadata available"
+
         logging.info(f"\n\nToken usage:\n{tracked_usage_output}")
+
         logging.info(f"\n\nOutcome:\n{final_answer}")
+
+
 
         print(f"\nOutcome:\n{final_answer}")
 
+
+
         final_answer_output_md = f"""
+
 # Mission to accomplish
+
+
 
 {current_goal}
 
+
+
 # Outcome
+
+
 
 {final_answer}
 
+
+
 # Metadata
+
 Processing duration: {processing_duration_seconds:.2f} seconds
 
+
+
 Token usage:
+
 ```json
+
 {tracked_usage_output}
+
 ```
+
 """
-        # Save each turn to a separate file
+
+        # Save each turn to a separate file, indexing based on history length
+
         answer_file = log_filename.replace(".log", f".{len(history)}.final_answer.md")
+
         with open(answer_file, "w") as f:
+
             f.write(final_answer_output_md)
+
         
-        if not interactive:
-            print(f"\nFull conversation history logged to: {log_filename}")
-            break
-        
+
         # Add to history for context in next turn
+
         history.append(HistoryItem(question=current_goal, answer=final_answer))
 
-        try:
-            next_goal = input("\n>>> Follow-up question (or 'exit' to quit): ").strip()
-            if next_goal.lower() in ["exit", "quit", "q"]:
-                print(f"\nFull conversation history logged to: {log_filename}")
-                break
-            if not next_goal:
-                # If user just presses enter, maybe they want to exit or just retry? 
-                # Let's ask again.
-                continue
-            current_goal = next_goal
-        except KeyboardInterrupt:
+
+
+        if not interactive:
+
             print(f"\nFull conversation history logged to: {log_filename}")
+
             break
 
+
+
+        try:
+
+            current_goal = input("\n>>> Follow-up question (or 'exit' to quit): ").strip()
+
+            if not current_goal or current_goal.lower() in ["exit", "quit", "q"]:
+
+                print(f"\nFull conversation history logged to: {log_filename}")
+
+                break
+
+        except (EOFError, KeyboardInterrupt):
+
+            print(f"\nFull conversation history logged to: {log_filename}")
+
+            break
+
+
+
 if __name__ == "__main__":
+
     
+
     # Parse command line arguments
+
     parser = argparse.ArgumentParser(description="Kubernetes ReAct AI agent using DSPy")
+
     parser.add_argument("-p", "--project", type=str, help="GCP project to use")
+
     parser.add_argument("-c", "--cluster", type=str, help="K8s cluster to use (requires -p)")
+
     parser.add_argument("-a", "--all", type=str, dest="all_value", help="Shorthand: set both project and cluster to this value")
+
     parser.add_argument("-m", "--mission", type=str, help="Override the default goal/mission for the agent")
+
     parser.add_argument("-i", "--interactive", action="store_true", help="Run in interactive mode to allow follow-up questions")
+
+    parser.add_argument("-r", "--resume", nargs="+", help="Resume from previous final_answer.md files")
+
     args = parser.parse_args()
+
     
+
     # Resolve project and cluster from arguments
+
     project = args.all_value if args.all_value else args.project
+
     cluster = args.all_value if args.all_value else args.cluster
+
     
+
     # Validation: -a is mutually exclusive with -p and -c
+
     if args.all_value and (args.project or args.cluster):
+
         parser.error("-a/--all cannot be combined with -p/--project or -c/--cluster")
+
     
+
     # Validation: at least one flag required
+
     if not project and not cluster:
+
         parser.error("At least one of -p/--project, -c/--cluster, or -a/--all is required")
+
     
+
     # Validation: -c requires -p
+
     if cluster and not project:
+
         parser.error("-c/--cluster requires -p/--project to be specified")
+
     
-    # Define default goal and handle override
-    default_goal = "What are the max allowed pods per node-pool in the cluster?"
-    goal = args.mission if args.mission else default_goal
+
+    # Determine the goal (None is allowed if resuming)
+
+    goal = args.mission
+
+    if not goal and not args.resume:
+
+        goal = "What are the max allowed pods per node-pool in the cluster?"
+
     
-    main(goal, project, cluster, interactive=args.interactive)
+
+    main(goal, project, cluster, interactive=args.interactive, resume_files=args.resume)

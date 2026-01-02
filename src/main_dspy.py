@@ -4,9 +4,16 @@ import subprocess
 import logging
 import argparse
 from datetime import datetime, UTC
+from typing import List
+from pydantic import BaseModel
 from dotenv import load_dotenv
 from tool_shell import get_kubectl_shell_tool
 from tool_gcloud_log_agent_filter import get_gcloud_logging_read_command_tool
+
+class HistoryItem(BaseModel):
+    """Represents a single turn in the conversation history."""
+    question: str
+    answer: str
 
 def setup_logging() -> str:
     """Sets up a file-based logger for the application."""
@@ -75,7 +82,7 @@ After that, provide a detailed answer to the user's request.
 The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")}.
     """
     signature = dspy.Signature(
-            "question -> answer",
+            "history: List[HistoryItem], question: str -> answer: str",
             instructions=OPS_RESOLVER_INSTRUCTIONS
         )
     tools = [
@@ -88,7 +95,7 @@ The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"
         )
     
     current_goal = goal
-    history = []
+    history: List[HistoryItem] = []
 
     while True:
         logging.info(f"Goal: {current_goal}\n")
@@ -98,12 +105,7 @@ The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"
         processing_start_time = datetime.now()
         tracked_usage_metadata = None
         try:
-            # Combine history with the current goal for follow-up questions
-            full_question = current_goal
-            if history:
-                full_question = "Context from previous turns:\n" + "\n".join(history) + f"\n\nFollow-up question: {current_goal}"
-
-            response = agent(question=full_question)
+            response = agent(history=history, question=current_goal)
             tracked_usage_metadata = response.get_lm_usage()
             
             # Extract the final answer
@@ -144,8 +146,8 @@ Token usage:
 {tracked_usage_output}
 ```
 """
-        # Save each turn to a separate file or append? Let's use timestamped individual ones for now
-        answer_file = log_filename.replace(".log", f".{len(history)//2}.final_answer.md")
+        # Save each turn to a separate file
+        answer_file = log_filename.replace(".log", f".{len(history)}.final_answer.md")
         with open(answer_file, "w") as f:
             f.write(final_answer_output_md)
         
@@ -154,8 +156,7 @@ Token usage:
             break
         
         # Add to history for context in next turn
-        history.append(f"Q: {current_goal}")
-        history.append(f"A: {final_answer}")
+        history.append(HistoryItem(question=current_goal, answer=final_answer))
 
         try:
             next_goal = input("\n>>> Follow-up question (or 'exit' to quit): ").strip()

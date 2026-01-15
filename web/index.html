@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ops Resolver</title>
+  <script defer src="/static/app.js"></script>
+  <script defer src="/static/external/alpine.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(255,255,255,0.06);
+      --panel2: rgba(255,255,255,0.09);
+      --border: rgba(255,255,255,0.12);
+      --text: rgba(255,255,255,0.92);
+      --muted: rgba(255,255,255,0.68);
+      --accent: #7c5cff;
+      --accent2: #37d5d6;
+      --ok: #47d18c;
+      --warn: #f2c94c;
+      --err: #ff5c7a;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(1200px 700px at 20% 10%, rgba(124,92,255,0.25), transparent 60%),
+                  radial-gradient(900px 600px at 80% 0%, rgba(55,213,214,0.18), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 22px;
+    }
+
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title {
+      font-size: 18px;
+      letter-spacing: 0.3px;
+      font-weight: 650;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(255,255,255,0.04);
+      white-space: nowrap;
+    }
+
+    .badge.ok { color: var(--ok); border-color: rgba(71,209,140,0.35); }
+    .badge.warn { color: var(--warn); border-color: rgba(242,201,76,0.35); }
+    .badge.err { color: var(--err); border-color: rgba(255,92,122,0.35); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.04));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 35px rgba(0,0,0,0.28);
+      overflow: hidden;
+    }
+
+    .card .card-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      font-weight: 600;
+      color: rgba(255,255,255,0.85);
+    }
+
+    .card .card-body { padding: 14px; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+
+    input, textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 11px;
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      outline: none;
+    }
+
+    textarea { min-height: 110px; resize: vertical; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid rgba(124,92,255,0.45);
+      background: linear-gradient(135deg, rgba(124,92,255,0.95), rgba(55,213,214,0.65));
+      color: #0b1020;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform .06s ease;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      margin-top: 10px;
+    }
+
+    .activity {
+      height: 70vh;
+      overflow: auto;
+      padding: 14px;
+    }
+
+    .tool {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.04);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    .tool summary {
+      cursor: pointer;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      list-style: none;
+    }
+
+    .tool summary::-webkit-details-marker { display: none; }
+
+    .tool .meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+
+    .tool .name {
+      font-weight: 700;
+    }
+
+    .tool .args {
+      margin-top: 2px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: rgba(255,255,255,0.78);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 680px;
+    }
+
+    .tool pre {
+      margin: 0;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: rgba(0,0,0,0.25);
+      color: rgba(255,255,255,0.9);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow: auto;
+      max-height: 46vh;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .final {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(71,209,140,0.35);
+      background: rgba(71,209,140,0.08);
+    }
+
+    .final h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+
+    .final pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" x-data="opsResolverApp()" x-init="init()">
+    <div class="header">
+      <div class="title">Ops Resolver</div>
+      <div class="badge" :class="connectionBadgeClass" x-text="connectionLabel"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-header">Mission</div>
+        <div class="card-body">
+          <div class="row">
+            <div>
+              <label>GCP project (optional)</label>
+              <input x-model="project" placeholder="my-gcp-project" />
+            </div>
+            <div>
+              <label>K8s cluster (optional)</label>
+              <input x-model="cluster" placeholder="my-gke-cluster" />
+            </div>
+          </div>
+
+          <label>Mission</label>
+          <textarea x-model="mission" placeholder="e.g. Figure out why service X restarts since 10:00 UTC"></textarea>
+
+          <div class="actions">
+            <button @click="run()" :disabled="!canRun">Run</button>
+            <button @click="clear()" :disabled="running">Clear</button>
+          </div>
+
+          <div class="hint">
+            This UI streams: which tools ran, their arguments, and their raw outputs.
+            Everything is sent over a single WebSocket connection.
+          </div>
+
+          <template x-if="finalAnswer">
+            <div class="final">
+              <h3>Final answer</h3>
+              <pre x-text="finalAnswer"></pre>
+              <div class="hint" x-show="logFile">Log file: <span x-text="logFile"></span></div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Activity</div>
+        <div class="activity" id="activity">
+          <template x-if="toolCalls.length === 0">
+            <div class="hint">No tool calls yet.</div>
+          </template>
+
+          <template x-for="t in toolCalls" :key="t.id">
+            <details class="tool" :open="t.open">
+              <summary>
+                <div>
+                  <div class="name" x-text="t.tool"></div>
+                  <div class="args" x-text="t.argsText"></div>
+                </div>
+                <div class="meta" x-text="t.meta"></div>
+              </summary>
+              <pre x-text="t.output"></pre>
+            </details>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

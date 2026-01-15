@@ -1,0 +1,267 @@
+import argparse
+import asyncio
+import itertools
+import json
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Callable
+
+import dspy  # type: ignore[import-untyped]
+from aiohttp import web
+
+from main_dspy import OpsResolverSignature, HistoryItem, load_history_from_files, setup_gcp_context, setup_logging
+from tool_gcloud_log_agent_filter import gcloud_logging_read_command
+from tool_shell import KUBECTL_SHELL_INSTRUCTIONS, kubectl_shell
+
+
+def _chunk_text(text: str, max_chars: int = 10_000) -> list[str]:
+    if not text:
+        return [""]
+    return [text[i : i + max_chars] for i in range(0, len(text), max_chars)]
+
+
+def _run_agent_once(
+    *,
+    mission: str,
+    project: str | None,
+    cluster: str | None,
+    resume_files: list[str] | None,
+    emit: Callable[[dict[str, Any]], None],
+) -> dict[str, Any]:
+    log_filename = setup_logging()
+    emit({"type": "log", "message": f"Log file: {log_filename}"})
+    emit({"type": "log", "message": f"Mission started: {mission}"})
+    emit({"type": "log", "message": f"Context: project={project or '-'} cluster={cluster or '-'}"})
+
+    setup_gcp_context(project, cluster)
+
+    history: list[HistoryItem] = []
+    if resume_files:
+        history = load_history_from_files(resume_files)
+
+    OPS_RESOLVER_INSTRUCTIONS = f"""
+You are a DevOps expert agent.
+Your task is to use the provided tools to analyze the cluster and logs based on the user's request.
+
+Think about what commands you need to run. After executing a command, observe the output and decide on the next step.
+When you have gathered enough information to answer the user's request, provide a final, comprehensive answer.
+Start with a short conclusion on the most critical information you have gathered.
+After that, provide a detailed answer to the user's request.
+
+The current date and time is {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}.
+"""
+
+    signature = OpsResolverSignature.with_instructions(OPS_RESOLVER_INSTRUCTIONS)
+
+    call_counter = itertools.count(1)
+
+    def kubectl_shell_ws(command: str) -> str:
+        call_id = next(call_counter)
+        emit({"type": "tool_start", "id": call_id, "tool": "kubectl_shell", "args": {"command": command}})
+        try:
+            out = kubectl_shell(command)
+            for chunk in _chunk_text(out):
+                emit({"type": "tool_output", "id": call_id, "tool": "kubectl_shell", "chunk": chunk})
+            emit({"type": "tool_end", "id": call_id, "tool": "kubectl_shell", "ok": True})
+            return out
+        except Exception as exc:
+            emit({"type": "tool_output", "id": call_id, "tool": "kubectl_shell", "chunk": f"{exc}\n"})
+            emit({"type": "tool_end", "id": call_id, "tool": "kubectl_shell", "ok": False})
+            raise
+
+    def gcloud_logging_read_command_ws(
+        project_id: str,
+        query: str,
+        start_time: str,
+        end_time: str,
+        ai_analyse_for_goal: str,
+    ) -> str:
+        call_id = next(call_counter)
+        emit(
+            {
+                "type": "tool_start",
+                "id": call_id,
+                "tool": "gcloud_logging_read_command",
+                "args": {
+                    "project_id": project_id,
+                    "query": query,
+                    "start_time": start_time,
+                    "end_time": end_time,
+                    "ai_analyse_for_goal": ai_analyse_for_goal,
+                },
+            }
+        )
+        try:
+            out = gcloud_logging_read_command(
+                project_id=project_id,
+                query=query,
+                start_time=start_time,
+                end_time=end_time,
+                ai_analyse_for_goal=ai_analyse_for_goal,
+            )
+            for chunk in _chunk_text(out):
+                emit({"type": "tool_output", "id": call_id, "tool": "gcloud_logging_read_command", "chunk": chunk})
+            emit({"type": "tool_end", "id": call_id, "tool": "gcloud_logging_read_command", "ok": True})
+            return out
+        except Exception as exc:
+            emit({"type": "tool_output", "id": call_id, "tool": "gcloud_logging_read_command", "chunk": f"{exc}\n"})
+            emit({"type": "tool_end", "id": call_id, "tool": "gcloud_logging_read_command", "ok": False})
+            raise
+
+    tools = [
+        dspy.Tool(kubectl_shell_ws, desc=KUBECTL_SHELL_INSTRUCTIONS),
+        dspy.Tool(gcloud_logging_read_command_ws),
+    ]
+    agent = dspy.ReAct(tools=tools, signature=signature)
+
+    processing_start_time = datetime.now()
+    response = agent(history=history, question=mission)
+    processing_duration_seconds = (datetime.now() - processing_start_time).total_seconds()
+
+    tracked_usage_metadata = None
+    try:
+        tracked_usage_metadata = response.get_lm_usage()
+    except Exception:
+        tracked_usage_metadata = None
+
+    final_answer = response.answer
+
+    tracked_usage_output = json.dumps(tracked_usage_metadata, indent=2) if tracked_usage_metadata else "No token usage metadata available"
+
+    final_answer_output_md = f"""
+# Mission to accomplish
+
+{mission}
+
+# Outcome
+
+{final_answer}
+
+# Metadata
+Processing duration: {processing_duration_seconds:.2f} seconds
+
+Token usage:
+```json
+{tracked_usage_output}
+```
+"""
+
+    Path("logs").mkdir(exist_ok=True)
+    answer_file = log_filename.replace(".log", ".web.0.final_answer.md")
+    Path(answer_file).write_text(final_answer_output_md)
+
+    return {
+        "final_answer": final_answer,
+        "log_file": log_filename,
+        "answer_file": answer_file,
+        "processing_duration_seconds": processing_duration_seconds,
+    }
+
+
+async def _ws_handler(request: web.Request) -> web.WebSocketResponse:
+    ws = web.WebSocketResponse(heartbeat=30)
+    await ws.prepare(request)
+
+    send_lock = asyncio.Lock()
+
+    async def send(payload: dict[str, Any]) -> None:
+        async with send_lock:
+            await ws.send_str(json.dumps(payload))
+
+    run_task: asyncio.Task[None] | None = None
+
+    async for msg in ws:
+        if msg.type != web.WSMsgType.TEXT:
+            continue
+
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            await send({"type": "error", "error": "invalid_json"})
+            continue
+
+        if not isinstance(data, dict) or data.get("type") != "run":
+            await send({"type": "error", "error": "unknown_message"})
+            continue
+
+        if run_task and not run_task.done():
+            await send({"type": "error", "error": "already_running"})
+            continue
+
+        mission = str(data.get("mission") or "").strip()
+        if not mission:
+            await send({"type": "error", "error": "missing_mission"})
+            continue
+
+        project = data.get("project")
+        cluster = data.get("cluster")
+
+        async def run_and_stream() -> None:
+            loop = asyncio.get_running_loop()
+            q: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+
+            def emit(ev: dict[str, Any]) -> None:
+                loop.call_soon_threadsafe(q.put_nowait, ev)
+
+            def worker() -> None:
+                try:
+                    result = _run_agent_once(
+                        mission=mission,
+                        project=str(project) if project else None,
+                        cluster=str(cluster) if cluster else None,
+                        resume_files=None,
+                        emit=emit,
+                    )
+                    emit({"type": "final_answer", "answer": result["final_answer"], "log_file": result["log_file"]})
+                except Exception as exc:
+                    emit({"type": "error", "error": str(exc)})
+                finally:
+                    emit({"type": "done"})
+
+            await send({"type": "status", "status": "running"})
+            t = threading.Thread(target=worker, daemon=True)
+            t.start()
+
+            while True:
+                ev = await q.get()
+                if ev.get("type") == "done":
+                    break
+                await send(ev)
+
+            await send({"type": "status", "status": "idle"})
+
+        run_task = asyncio.create_task(run_and_stream())
+
+    if run_task and not run_task.done():
+        run_task.cancel()
+
+    return ws
+
+
+def _create_app() -> web.Application:
+    root = Path(__file__).resolve().parents[1]
+    web_root = root / "web"
+    static_root = web_root / "static"
+
+    async def index(_: web.Request) -> web.FileResponse:
+        return web.FileResponse(web_root / "index.html")
+
+    app = web.Application()
+    app.router.add_get("/ws", _ws_handler)
+    app.router.add_static("/static", static_root, show_index=False)
+    app.router.add_get("/", index)
+    return app
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Ops Resolver Web UI")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=5005)
+    args = parser.parse_args()
+
+    web.run_app(_create_app(), host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()

@@ -8,9 +8,19 @@ from pathlib import Path
 from typing import Any, Callable
 
 import dspy  # type: ignore[import-untyped]
-from aiohttp import web
+import socketio  # type: ignore[import-untyped]
+import uvicorn
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from main_dspy import OpsResolverSignature, HistoryItem, load_history_from_files, setup_gcp_context, setup_logging
+from main_dspy import (
+    HistoryItem,
+    OpsResolverSignature,
+    load_history_from_files,
+    setup_gcp_context,
+    setup_logging,
+)
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
 from tool_shell import KUBECTL_SHELL_INSTRUCTIONS, kubectl_shell
 
@@ -127,7 +137,9 @@ The current date and time is {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'
 
     final_answer = response.answer
 
-    tracked_usage_output = json.dumps(tracked_usage_metadata, indent=2) if tracked_usage_metadata else "No token usage metadata available"
+    tracked_usage_output = (
+        json.dumps(tracked_usage_metadata, indent=2) if tracked_usage_metadata else "No token usage metadata available"
+    )
 
     final_answer_output_md = f"""
 # Mission to accomplish
@@ -159,108 +171,98 @@ Token usage:
     }
 
 
-async def _ws_handler(request: web.Request) -> web.WebSocketResponse:
-    ws = web.WebSocketResponse(heartbeat=30)
-    await ws.prepare(request)
+sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins=[])
+fastapi_app = FastAPI()
 
-    send_lock = asyncio.Lock()
+_root = Path(__file__).resolve().parents[1]
+_web_root = _root / "web"
+_static_root = _web_root / "static"
 
-    async def send(payload: dict[str, Any]) -> None:
-        async with send_lock:
-            await ws.send_str(json.dumps(payload))
+fastapi_app.mount("/static", StaticFiles(directory=_static_root), name="static")
 
-    run_task: asyncio.Task[None] | None = None
 
-    async for msg in ws:
-        if msg.type != web.WSMsgType.TEXT:
-            continue
+@fastapi_app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(_web_root / "index.html")
 
+
+_running_sids: set[str] = set()
+_running_lock = asyncio.Lock()
+
+
+@sio.event  # type: ignore[untyped-decorator]
+async def connect(sid: str, environ: dict[str, Any]) -> None:
+    await sio.emit("status", {"type": "status", "status": "idle"}, room=sid)
+
+
+@sio.event  # type: ignore[untyped-decorator]
+async def disconnect(sid: str) -> None:
+    async with _running_lock:
+        _running_sids.discard(sid)
+
+
+@sio.on("run")  # type: ignore[untyped-decorator]
+async def run_agent(sid: str, data: Any) -> None:
+    async with _running_lock:
+        if sid in _running_sids:
+            await sio.emit("error", {"type": "error", "error": "already_running"}, room=sid)
+            return
+        _running_sids.add(sid)
+
+    mission = (data or {}).get("mission") if isinstance(data, dict) else None
+    mission = str(mission or "").strip()
+    if not mission:
+        await sio.emit("error", {"type": "error", "error": "missing_mission"}, room=sid)
+        async with _running_lock:
+            _running_sids.discard(sid)
+        return
+
+    project = (data or {}).get("project") if isinstance(data, dict) else None
+    cluster = (data or {}).get("cluster") if isinstance(data, dict) else None
+
+    loop = asyncio.get_running_loop()
+
+    def emit(ev: dict[str, Any]) -> None:
+        ev_type = str(ev.get("type") or "event")
+        asyncio.run_coroutine_threadsafe(sio.emit(ev_type, ev, room=sid), loop)
+
+    async def mark_idle() -> None:
+        await sio.emit("status", {"type": "status", "status": "idle"}, room=sid)
+        async with _running_lock:
+            _running_sids.discard(sid)
+
+    def worker() -> None:
         try:
-            data = json.loads(msg.data)
-        except Exception:
-            await send({"type": "error", "error": "invalid_json"})
-            continue
+            asyncio.run_coroutine_threadsafe(
+                sio.emit("status", {"type": "status", "status": "running"}, room=sid),
+                loop,
+            )
+            result = _run_agent_once(
+                mission=mission,
+                project=str(project) if project else None,
+                cluster=str(cluster) if cluster else None,
+                resume_files=None,
+                emit=emit,
+            )
+            emit({"type": "final_answer", "answer": result["final_answer"], "log_file": result["log_file"]})
+        except Exception as exc:
+            emit({"type": "error", "error": str(exc)})
+        finally:
+            asyncio.run_coroutine_threadsafe(mark_idle(), loop)
 
-        if not isinstance(data, dict) or data.get("type") != "run":
-            await send({"type": "error", "error": "unknown_message"})
-            continue
-
-        if run_task and not run_task.done():
-            await send({"type": "error", "error": "already_running"})
-            continue
-
-        mission = str(data.get("mission") or "").strip()
-        if not mission:
-            await send({"type": "error", "error": "missing_mission"})
-            continue
-
-        project = data.get("project")
-        cluster = data.get("cluster")
-
-        async def run_and_stream() -> None:
-            loop = asyncio.get_running_loop()
-            q: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-
-            def emit(ev: dict[str, Any]) -> None:
-                loop.call_soon_threadsafe(q.put_nowait, ev)
-
-            def worker() -> None:
-                try:
-                    result = _run_agent_once(
-                        mission=mission,
-                        project=str(project) if project else None,
-                        cluster=str(cluster) if cluster else None,
-                        resume_files=None,
-                        emit=emit,
-                    )
-                    emit({"type": "final_answer", "answer": result["final_answer"], "log_file": result["log_file"]})
-                except Exception as exc:
-                    emit({"type": "error", "error": str(exc)})
-                finally:
-                    emit({"type": "done"})
-
-            await send({"type": "status", "status": "running"})
-            t = threading.Thread(target=worker, daemon=True)
-            t.start()
-
-            while True:
-                ev = await q.get()
-                if ev.get("type") == "done":
-                    break
-                await send(ev)
-
-            await send({"type": "status", "status": "idle"})
-
-        run_task = asyncio.create_task(run_and_stream())
-
-    if run_task and not run_task.done():
-        run_task.cancel()
-
-    return ws
+    threading.Thread(target=worker, daemon=True).start()
 
 
-def _create_app() -> web.Application:
-    root = Path(__file__).resolve().parents[1]
-    web_root = root / "web"
-    static_root = web_root / "static"
-
-    async def index(_: web.Request) -> web.FileResponse:
-        return web.FileResponse(web_root / "index.html")
-
-    app = web.Application()
-    app.router.add_get("/ws", _ws_handler)
-    app.router.add_static("/static", static_root, show_index=False)
-    app.router.add_get("/", index)
-    return app
+app = socketio.ASGIApp(sio, other_asgi_app=fastapi_app)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ops Resolver Web UI")
+    parser = argparse.ArgumentParser(description="Ops Resolver Web UI (FastAPI + Socket.IO)")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5005)
     args = parser.parse_args()
 
-    web.run_app(_create_app(), host=args.host, port=args.port)
+    uvicorn.run(app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

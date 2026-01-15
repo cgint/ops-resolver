@@ -1,6 +1,6 @@
 window.opsResolverApp = function () {
   return {
-    ws: null,
+    socket: null,
     wsReady: false,
     running: false,
 
@@ -15,13 +15,13 @@ window.opsResolverApp = function () {
     _reconnectAttempt: 0,
 
     get connectionLabel() {
-      if (!this.ws) return 'disconnected';
+      if (!this.socket) return 'disconnected';
       if (!this.wsReady) return 'connecting';
       return this.running ? 'connected · running' : 'connected';
     },
 
     get connectionBadgeClass() {
-      if (!this.ws) return 'err';
+      if (!this.socket) return 'err';
       if (!this.wsReady) return 'warn';
       return 'ok';
     },
@@ -31,6 +31,16 @@ window.opsResolverApp = function () {
     },
 
     init() {
+      // If the HTML provides default values (value="..." or textarea content),
+      // populate the Alpine model from the DOM before we connect.
+      const projectEl = this.$el.querySelector('input[x-model="project"]');
+      const clusterEl = this.$el.querySelector('input[x-model="cluster"]');
+      const missionEl = this.$el.querySelector('textarea[x-model="mission"]');
+
+      if (!this.project && projectEl && projectEl.value) this.project = projectEl.value;
+      if (!this.cluster && clusterEl && clusterEl.value) this.cluster = clusterEl.value;
+      if (!this.mission && missionEl && missionEl.value) this.mission = missionEl.value;
+
       this.connect();
     },
 
@@ -41,43 +51,29 @@ window.opsResolverApp = function () {
     },
 
     connect() {
-      const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      const url = `${proto}://${window.location.host}/ws`;
-
       this.wsReady = false;
-      this.ws = new WebSocket(url);
 
-      this.ws.addEventListener('open', () => {
+      // Socket.IO client from /static/external/socket.io.min.js
+      this.socket = io();
+
+      this.socket.on('connect', () => {
         this.wsReady = true;
         this._reconnectAttempt = 0;
       });
 
-      this.ws.addEventListener('close', () => {
+      this.socket.on('disconnect', () => {
         this.wsReady = false;
         this.running = false;
-        this.scheduleReconnect();
       });
 
-      this.ws.addEventListener('error', () => {
-        this.wsReady = false;
-      });
-
-      this.ws.addEventListener('message', (evt) => {
-        let msg;
-        try {
-          msg = JSON.parse(evt.data);
-        } catch {
-          return;
-        }
-        this.handleEvent(msg);
+      // Receive all events (e.g. 'tool_start', 'tool_output', 'final_answer')
+      this.socket.onAny((eventName, payload) => {
+        this.handleEvent(payload);
       });
     },
 
     scheduleReconnect() {
-      const attempt = Math.min(this._reconnectAttempt + 1, 8);
-      this._reconnectAttempt = attempt;
-      const delayMs = Math.min(250 * Math.pow(2, attempt), 5000);
-      setTimeout(() => this.connect(), delayMs);
+      // Socket.IO auto-reconnects; keep method for API compatibility.
     },
 
     run() {
@@ -86,14 +82,11 @@ window.opsResolverApp = function () {
       this.clear();
       this.running = true;
 
-      this.ws.send(
-        JSON.stringify({
-          type: 'run',
-          mission: this.mission,
-          project: this.project || null,
-          cluster: this.cluster || null,
-        })
-      );
+      this.socket.emit('run', {
+        mission: this.mission,
+        project: this.project || null,
+        cluster: this.cluster || null,
+      });
     },
 
     handleEvent(ev) {
@@ -172,16 +165,8 @@ window.opsResolverApp = function () {
           open: true,
           meta: 'error',
         });
-        this.scrollActivityToBottom();
         return;
       }
-    },
-
-    scrollActivityToBottom() {
-      this.$nextTick(() => {
-        const el = document.getElementById('activity');
-        if (el) el.scrollTop = el.scrollHeight;
-      });
     },
   };
 };

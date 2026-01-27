@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Ops Resolver</title>
   <script defer src="/static/external/socket.io.min.js"></script>
-  <script defer src="/static/app.js?v=2"></script>
+  <script defer src="/static/app.js?v=3"></script>
   <script defer src="/static/external/alpine.min.js"></script>
   <style>
     :root {
+      /* Dark Theme (default) */
       --bg: #0b1020;
       --panel: rgba(255,255,255,0.06);
       --panel2: rgba(255,255,255,0.09);
@@ -22,16 +23,45 @@
       --err: #ff5c7a;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --bg-gradient-1: rgba(124,92,255,0.25);
+      --bg-gradient-2: rgba(55,213,214,0.18);
+      --card-bg-start: rgba(255,255,255,0.06);
+      --card-bg-end: rgba(255,255,255,0.04);
+      --header-bg: rgba(255,255,255,0.03);
+      --header-text: rgba(255,255,255,0.85);
+      --input-bg: rgba(255,255,255,0.05);
+      --button-text: #0b1020;
+    }
+
+    [data-theme='light'] {
+      --bg: #f8f9fa;
+      --panel: rgba(0,0,0,0.04);
+      --panel2: rgba(0,0,0,0.06);
+      --border: rgba(0,0,0,0.1);
+      --text: #1a1a1b;
+      --muted: #5d6d7e;
+      --accent: #5e35b1;
+      --accent2: #00acc1;
+      --bg-gradient-1: rgba(94,53,177,0.1);
+      --bg-gradient-2: rgba(0,172,193,0.08);
+      --card-bg-start: #ffffff;
+      --card-bg-end: #fcfcfc;
+      --header-bg: #f1f3f5;
+      --header-text: #212529;
+      --input-bg: #ffffff;
+      --button-text: #ffffff;
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: var(--sans);
-      background: radial-gradient(1200px 700px at 20% 10%, rgba(124,92,255,0.25), transparent 60%),
-                  radial-gradient(900px 600px at 80% 0%, rgba(55,213,214,0.18), transparent 55%),
+      background: radial-gradient(1200px 700px at 20% 10%, var(--bg-gradient-1), transparent 60%),
+                  radial-gradient(900px 600px at 80% 0%, var(--bg-gradient-2), transparent 55%),
                   var(--bg);
       color: var(--text);
+      transition: background 0.3s ease, color 0.3s ease;
+      min-height: 100vh;
     }
 
     .container {
@@ -42,10 +72,16 @@
 
     .header {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 16px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
     }
 
     .title {
@@ -54,13 +90,31 @@
       font-weight: 650;
     }
 
+    .theme-toggle {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .theme-toggle:hover {
+      background: var(--panel2);
+    }
+
     .badge {
       font-size: 12px;
       padding: 6px 10px;
       border: 1px solid var(--border);
       border-radius: 999px;
       color: var(--muted);
-      background: rgba(255,255,255,0.04);
+      background: var(--panel);
       white-space: nowrap;
     }
 
@@ -80,19 +134,19 @@
     }
 
     .card {
-      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.04));
+      background: linear-gradient(180deg, var(--card-bg-start), var(--card-bg-end));
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 10px 35px rgba(0,0,0,0.28);
+      box-shadow: 0 10px 35px rgba(0,0,0,0.1);
       overflow: hidden;
     }
 
     .card .card-header {
       padding: 12px 14px;
       border-bottom: 1px solid var(--border);
-      background: rgba(255,255,255,0.03);
+      background: var(--header-bg);
       font-weight: 600;
-      color: rgba(255,255,255,0.85);
+      color: var(--header-text);
     }
 
     .card .card-body { padding: 14px; }
@@ -109,7 +163,7 @@
       border-radius: 10px;
       border: 1px solid var(--border);
       padding: 10px 11px;
-      background: rgba(255,255,255,0.05);
+      background: var(--input-bg);
       color: var(--text);
       outline: none;
     }
@@ -129,7 +183,7 @@
     button {
       border: 1px solid rgba(124,92,255,0.45);
       background: linear-gradient(135deg, rgba(124,92,255,0.95), rgba(55,213,214,0.65));
-      color: #0b1020;
+      color: var(--button-text);
       font-weight: 700;
       padding: 10px 12px;
       border-radius: 10px;
@@ -164,7 +218,7 @@
     .tool {
       border: 1px solid var(--border);
       border-radius: 12px;
-      background: rgba(255,255,255,0.04);
+      background: var(--panel);
       margin-bottom: 10px;
       overflow: hidden;
     }
@@ -196,7 +250,8 @@
       margin-top: 2px;
       font-size: 10px;
       font-family: var(--mono);
-      color: rgba(255,255,255,0.78);
+      color: var(--text);
+      opacity: 0.8;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -207,15 +262,17 @@
       margin: 0;
       padding: 12px;
       border-top: 1px solid var(--border);
-      background: rgba(0,0,0,0.25);
-      color: rgba(255,255,255,0.9);
+      background: rgba(0,0,0,0.05);
+      color: var(--text);
       font-family: var(--mono);
       font-size: 10px;
       line-height: 1.45;
-      /* overflow: auto; */
-      /* max-height: 46vh; */
       white-space: pre-wrap;
       word-break: break-word;
+    }
+
+    [data-theme='dark'] .tool pre {
+      background: rgba(0,0,0,0.25);
     }
 
     .final {
@@ -244,8 +301,14 @@
 <body>
   <div class="container" x-data="opsResolverApp()" x-init="init()">
     <div class="header">
-      <div class="title">Ops Resolver</div>
-      <div class="badge" :class="connectionBadgeClass" x-text="connectionLabel"></div>
+      <div class="header-left">
+        <div class="title">Ops Resolver</div>
+        <div class="badge" :class="connectionBadgeClass" x-text="connectionLabel"></div>
+      </div>
+      <button class="theme-toggle" @click="toggleTheme()">
+        <span x-show="darkTheme">🌞 Light</span>
+        <span x-show="!darkTheme">🌙 Dark</span>
+      </button>
     </div>
 
     <div class="grid">

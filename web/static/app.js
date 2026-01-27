@@ -8,6 +8,8 @@ window.opsResolverApp = function () {
     project: '',
     cluster: '',
 
+    darkTheme: true,
+
     toolCalls: [],
     finalAnswer: '',
     logFile: '',
@@ -31,6 +33,18 @@ window.opsResolverApp = function () {
     },
 
     init() {
+      // Theme initialization
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'light') {
+        this.darkTheme = false;
+      } else if (savedTheme === 'dark') {
+        this.darkTheme = true;
+      } else {
+        // Default to dark, but could check (window.matchMedia('(prefers-color-scheme: dark)').matches)
+        this.darkTheme = true;
+      }
+      this.applyTheme();
+
       // If the HTML provides default values (value="..." or textarea content),
       // populate the Alpine model from the DOM before we connect.
       const projectEl = this.$el.querySelector('input[x-model="project"]');
@@ -48,6 +62,20 @@ window.opsResolverApp = function () {
       this.toolCalls = [];
       this.finalAnswer = '';
       this.logFile = '';
+    },
+
+    toggleTheme() {
+      this.darkTheme = !this.darkTheme;
+      localStorage.setItem('theme', this.darkTheme ? 'dark' : 'light');
+      this.applyTheme();
+    },
+
+    applyTheme() {
+      if (this.darkTheme) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
     },
 
     connect() {

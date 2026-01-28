@@ -14,6 +14,8 @@ window.opsResolverApp = function () {
     finalAnswer: '',
     logFile: '',
 
+    markdownConverter: null,
+
     _reconnectAttempt: 0,
 
     get connectionLabel() {
@@ -44,6 +46,17 @@ window.opsResolverApp = function () {
         this.darkTheme = true;
       }
       this.applyTheme();
+
+      // Markdown initialization
+      if (typeof showdown !== 'undefined') {
+        this.markdownConverter = new showdown.Converter({
+          tables: true,
+          strikethrough: true,
+          simplifiedAutoLink: true,
+          openLinksInNewWindow: true,
+          ghCodeBlocks: true,
+        });
+      }
 
       // If the HTML provides default values (value="..." or textarea content),
       // populate the Alpine model from the DOM before we connect.
@@ -76,6 +89,13 @@ window.opsResolverApp = function () {
       } else {
         document.documentElement.setAttribute('data-theme', 'light');
       }
+    },
+
+    renderMarkdown(text) {
+      if (!this.markdownConverter || !text) {
+        return text || '';
+      }
+      return this.markdownConverter.makeHtml(text);
     },
 
     connect() {

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Ops Resolver</title>
   <script defer src="/static/external/socket.io.min.js"></script>
-  <script defer src="/static/app.js?v=3"></script>
+  <script defer src="/static/external/showdown.min.js"></script>
+  <script defer src="/static/app.js?v=2"></script>
   <script defer src="/static/external/alpine.min.js"></script>
   <style>
     :root {
@@ -296,6 +297,41 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
+
+    /* Markdown Styling */
+    .final p, .final li {
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+    .final ul, .final ol {
+      margin-left: 20px;
+      margin-bottom: 12px;
+    }
+    .final code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: rgba(0,0,0,0.1);
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .final pre {
+      background: rgba(0,0,0,0.2);
+      padding: 12px;
+      border-radius: 8px;
+      margin: 12px 0;
+      overflow-x: auto;
+    }
+    .final pre code {
+      background: transparent;
+      padding: 0;
+    }
+    .final h1, .final h2, .final h3 {
+      margin: 16px 0 8px;
+      font-weight: 700;
+    }
+    .final h1 { font-size: 1.4em; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .final h2 { font-size: 1.2em; }
+    .final h3 { font-size: 1.1em; }
   </style>
 </head>
 <body>
@@ -369,8 +405,7 @@
       <div class="card" style="margin-top: 14px;">
         <div class="card-header">Final answer</div>
         <div class="card-body">
-          <div class="final" style="margin: 0;">
-            <pre x-text="finalAnswer"></pre>
+          <div class="final" style="margin: 0;" x-html="renderMarkdown(finalAnswer)">
           </div>
           <div class="hint" x-show="logFile" style="margin-top: 10px;">Log file: <span x-text="logFile"></span></div>
         </div>

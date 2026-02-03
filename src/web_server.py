@@ -175,7 +175,12 @@ sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins=[])
 fastapi_app = FastAPI()
 
 _root = Path(__file__).resolve().parents[1]
-_web_root = _root / "web"
+# Support PyInstaller: when frozen, resources are extracted to sys._MEIPASS
+if getattr(sys, "frozen", False):
+    _web_root = Path(sys._MEIPASS) / "web"
+else:
+    _web_root = _root / "web"
+
 _static_root = _web_root / "static"
 
 fastapi_app.mount("/static", StaticFiles(directory=_static_root), name="static")

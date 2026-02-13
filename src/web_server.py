@@ -24,6 +24,8 @@ from main_dspy import (
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
 from tool_shell import KUBECTL_SHELL_INSTRUCTIONS, kubectl_shell
 
+import sys
+
 
 def _chunk_text(text: str, max_chars: int = 10_000) -> list[str]:
     if not text:

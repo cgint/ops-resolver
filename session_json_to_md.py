@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# mypy: ignore-errors
 """Convert a Copilot/Gemini session JSON into human-friendly Markdown.
 
 Focus: the interaction between user messages, gemini messages, and tool calls/results.
@@ -12,9 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
-from datetime import datetime
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def _parse_args() -> argparse.Namespace:

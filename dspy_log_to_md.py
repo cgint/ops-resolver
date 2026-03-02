@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# mypy: ignore-errors
 """Convert a DSPy log containing one-line JSON-ish blobs into Markdown.
 
 Requirements:

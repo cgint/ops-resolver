@@ -6,7 +6,7 @@
   <title>Ops Resolver</title>
   <script defer src="/static/external/socket.io.min.js"></script>
   <script defer src="/static/external/showdown.min.js"></script>
-  <script defer src="/static/app.js?v=2"></script>
+  <script defer src="/static/app.js?v=3"></script>
   <script defer src="/static/external/alpine.min.js"></script>
   <style>
     :root {
@@ -348,9 +348,10 @@
     </div>
 
     <div class="grid">
-      <div class="card">
-        <div class="card-header">Mission</div>
-        <div class="card-body mission">
+      <div>
+        <div class="card">
+          <div class="card-header">Mission</div>
+          <div class="card-body mission">
           <div class="row">
             <div>
               <label>GCP project (optional)</label>
@@ -375,6 +376,44 @@
             Everything is sent over a single WebSocket connection.
           </div>
 
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 14px;">
+          <div class="card-header">Tools / Capabilities</div>
+          <div class="card-body">
+            <template x-if="!capabilities">
+              <div class="hint">No capabilities info yet.</div>
+            </template>
+
+            <template x-if="capabilities">
+              <div>
+                <template x-for="section in capabilities.sections" :key="section.id">
+                  <div style="margin-bottom: 12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; gap: 10px;">
+                      <div style="font-weight:700;" x-text="section.label"></div>
+                      <div class="badge" :class="section.available ? 'ok' : 'warn'" x-text="section.available ? 'available' : 'unavailable'"></div>
+                    </div>
+                    <div class="hint" x-show="!section.available && section.reason" x-text="section.reason"></div>
+
+                    <div style="margin-top: 8px;">
+                      <template x-for="tool in section.tools" :key="tool.name">
+                        <div style="display:flex; justify-content:space-between; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); margin-bottom: 6px;"
+                             :style="tool.available ? '' : 'opacity: 0.55;'">
+                          <div style="font-family: var(--mono); font-size: 12px;" x-text="tool.name"></div>
+                          <div style="font-size: 12px; color: var(--muted);" x-text="tool.available ? '' : (tool.reason || 'unavailable')"></div>
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+
+                <div class="hint" style="margin-top: 10px;">
+                  Note: availability is best-effort. OpsGenie requires <code>GENIE_KEY</code>.
+                </div>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
 

@@ -10,6 +10,11 @@ from pydantic import BaseModel
 from dotenv import load_dotenv
 from tool_shell import get_kubectl_shell_tool
 from tool_gcloud_log_agent_filter import get_gcloud_logging_read_command_tool
+from tool_opsgenie import (
+    get_opsgenie_fetch_alerts_tool,
+    get_opsgenie_fetch_single_alert_tool,
+    get_opsgenie_update_alert_tool,
+)
 
 class HistoryItem(BaseModel):
     """Represents a single turn in the conversation history."""
@@ -98,6 +103,23 @@ def setup_logging() -> str:
 
     return log_filename
 
+def _print_tool_availability_summary() -> None:
+    import os
+    import shutil
+
+    def yn(x: bool) -> str:
+        return "yes" if x else "no"
+
+    kubectl_ok = shutil.which("kubectl") is not None
+    genie_ok = bool(os.getenv("GENIE_KEY"))
+
+    print("\n=== Tool availability ===")
+    print(f"kubectl_shell: {yn(kubectl_ok)}" + ("" if kubectl_ok else " (kubectl not found in PATH)"))
+    print("gcloud_logging_read_command: yes (library-based; auth may still be required)")
+    print(f"opsgenie tools: {yn(genie_ok)}" + ("" if genie_ok else " (set env var GENIE_KEY)"))
+    print("=========================\n")
+
+
 # Load environment variables from .env file
 load_dotenv()
 
@@ -126,6 +148,7 @@ def setup_gcp_context(project: str | None, cluster: str | None) -> None:
 
 def main(goal: str | None, project: str | None = None, cluster: str | None = None, interactive: bool = False, resume_files: List[str] | None = None) -> None:
     """Main function to run the Kubernetes ReAct AI agent using DSPy."""
+    _print_tool_availability_summary()
     log_filename = setup_logging()
     setup_gcp_context(project, cluster)
 
@@ -154,6 +177,9 @@ The current date and time is {datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"
     tools = [
         get_kubectl_shell_tool(),
         get_gcloud_logging_read_command_tool(),
+        get_opsgenie_fetch_alerts_tool(),
+        get_opsgenie_fetch_single_alert_tool(),
+        get_opsgenie_update_alert_tool(),
     ]
     agent = dspy.ReAct(tools=tools, signature=signature)
 

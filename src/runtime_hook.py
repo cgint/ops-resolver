@@ -2,8 +2,9 @@ import sys
 import os
 
 # reliable way to get the bundled path
-if getattr(sys, 'frozen', False):
-    base_path = sys._MEIPASS
+if getattr(sys, "frozen", False):
+    # sys._MEIPASS is injected by PyInstaller at runtime.
+    base_path = str(getattr(sys, "_MEIPASS", ""))
     
     # 1. Setup Tiktoken Cache
     # Point tiktoken to the bundled cache directory before any imports happen

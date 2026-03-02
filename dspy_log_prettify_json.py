@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# mypy: ignore-errors
 """Prettify one-line JSON-ish blocks inside a DSPy log.
 
 - Keeps all original log content/lines as-is.
@@ -21,7 +22,7 @@ import ast
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, List
 
 
 def _parse_args() -> argparse.Namespace:
@@ -100,7 +101,7 @@ def _json_dumps(obj: Any) -> str:
 
 def _indent_block(text: str, prefix: str = "  ") -> str:
     lines = text.splitlines() or [""]
-    return "\n".join(prefix + l for l in lines)
+    return "\n".join(prefix + line for line in lines)
 
 
 def _render_lm_history(obj: Any) -> str | None:

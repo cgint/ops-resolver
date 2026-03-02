@@ -14,6 +14,8 @@ window.opsResolverApp = function () {
     finalAnswer: '',
     logFile: '',
 
+    capabilities: null,
+
     markdownConverter: null,
 
     _reconnectAttempt: 0,
@@ -107,6 +109,8 @@ window.opsResolverApp = function () {
       this.socket.on('connect', () => {
         this.wsReady = true;
         this._reconnectAttempt = 0;
+        // Request capabilities explicitly to avoid a race with server-side connect emits.
+        this.socket.emit('get_capabilities', {});
       });
 
       this.socket.on('disconnect', () => {
@@ -143,6 +147,11 @@ window.opsResolverApp = function () {
       if (ev.type === 'status') {
         if (ev.status === 'running') this.running = true;
         if (ev.status === 'idle') this.running = false;
+        return;
+      }
+
+      if (ev.type === 'capabilities') {
+        this.capabilities = ev;
         return;
       }
 

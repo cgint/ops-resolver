@@ -2,6 +2,8 @@ import argparse
 import asyncio
 import itertools
 import json
+import os
+import shutil
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +25,11 @@ from main_dspy import (
 )
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
 from tool_shell import KUBECTL_SHELL_INSTRUCTIONS, kubectl_shell
+from tool_opsgenie import (
+    opsgenie_fetch_alerts_tool,
+    opsgenie_fetch_single_alert_tool,
+    opsgenie_update_alert_tool,
+)
 
 import sys
 
@@ -121,9 +128,83 @@ The current date and time is {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'
             emit({"type": "tool_end", "id": call_id, "tool": "gcloud_logging_read_command", "ok": False})
             raise
 
+    def opsgenie_fetch_alerts_tool_ws(max_alerts: int = 10) -> str:
+        call_id = next(call_counter)
+        emit({
+            "type": "tool_start",
+            "id": call_id,
+            "tool": "opsgenie_fetch_alerts_tool",
+            "args": {"max_alerts": max_alerts},
+        })
+        try:
+            out = opsgenie_fetch_alerts_tool(max_alerts=max_alerts)
+            for chunk in _chunk_text(out):
+                emit({"type": "tool_output", "id": call_id, "tool": "opsgenie_fetch_alerts_tool", "chunk": chunk})
+            emit({"type": "tool_end", "id": call_id, "tool": "opsgenie_fetch_alerts_tool", "ok": True})
+            return out
+        except Exception as exc:
+            emit({"type": "tool_output", "id": call_id, "tool": "opsgenie_fetch_alerts_tool", "chunk": f"{exc}\n"})
+            emit({"type": "tool_end", "id": call_id, "tool": "opsgenie_fetch_alerts_tool", "ok": False})
+            raise
+
+    def opsgenie_fetch_single_alert_tool_ws(alert_id: str) -> str:
+        call_id = next(call_counter)
+        emit({
+            "type": "tool_start",
+            "id": call_id,
+            "tool": "opsgenie_fetch_single_alert_tool",
+            "args": {"alert_id": alert_id},
+        })
+        try:
+            out = opsgenie_fetch_single_alert_tool(alert_id=alert_id)
+            for chunk in _chunk_text(out):
+                emit(
+                    {
+                        "type": "tool_output",
+                        "id": call_id,
+                        "tool": "opsgenie_fetch_single_alert_tool",
+                        "chunk": chunk,
+                    }
+                )
+            emit({"type": "tool_end", "id": call_id, "tool": "opsgenie_fetch_single_alert_tool", "ok": True})
+            return out
+        except Exception as exc:
+            emit(
+                {
+                    "type": "tool_output",
+                    "id": call_id,
+                    "tool": "opsgenie_fetch_single_alert_tool",
+                    "chunk": f"{exc}\n",
+                }
+            )
+            emit({"type": "tool_end", "id": call_id, "tool": "opsgenie_fetch_single_alert_tool", "ok": False})
+            raise
+
+    def opsgenie_update_alert_tool_ws(alert_id: str, note: str | None = None) -> str:
+        call_id = next(call_counter)
+        emit({
+            "type": "tool_start",
+            "id": call_id,
+            "tool": "opsgenie_update_alert_tool",
+            "args": {"alert_id": alert_id, "note": note},
+        })
+        try:
+            out = opsgenie_update_alert_tool(alert_id=alert_id, note=note)
+            for chunk in _chunk_text(out):
+                emit({"type": "tool_output", "id": call_id, "tool": "opsgenie_update_alert_tool", "chunk": chunk})
+            emit({"type": "tool_end", "id": call_id, "tool": "opsgenie_update_alert_tool", "ok": True})
+            return out
+        except Exception as exc:
+            emit({"type": "tool_output", "id": call_id, "tool": "opsgenie_update_alert_tool", "chunk": f"{exc}\n"})
+            emit({"type": "tool_end", "id": call_id, "tool": "opsgenie_update_alert_tool", "ok": False})
+            raise
+
     tools = [
         dspy.Tool(kubectl_shell_ws, desc=KUBECTL_SHELL_INSTRUCTIONS),
         dspy.Tool(gcloud_logging_read_command_ws),
+        dspy.Tool(opsgenie_fetch_alerts_tool_ws),
+        dspy.Tool(opsgenie_fetch_single_alert_tool_ws),
+        dspy.Tool(opsgenie_update_alert_tool_ws),
     ]
     agent = dspy.ReAct(tools=tools, signature=signature)
 
@@ -179,7 +260,9 @@ fastapi_app = FastAPI()
 _root = Path(__file__).resolve().parents[1]
 # Support PyInstaller: when frozen, resources are extracted to sys._MEIPASS
 if getattr(sys, "frozen", False):
-    _web_root = Path(sys._MEIPASS) / "web"
+    # sys._MEIPASS is injected by PyInstaller at runtime.
+    _meipass = getattr(sys, "_MEIPASS", None)
+    _web_root = Path(str(_meipass)) / "web"
 else:
     _web_root = _root / "web"
 
@@ -197,9 +280,70 @@ _running_sids: set[str] = set()
 _running_lock = asyncio.Lock()
 
 
+def _capabilities_payload() -> dict[str, Any]:
+    genie_key_set = bool(os.getenv("GENIE_KEY"))
+
+    kubectl_available = shutil.which("kubectl") is not None
+
+    return {
+        "type": "capabilities",
+        "sections": [
+            {
+                "id": "kubernetes",
+                "label": "Kubernetes",
+                "available": kubectl_available,
+                "reason": None if kubectl_available else "kubectl not found in PATH",
+                "tools": [
+                    {"name": "kubectl_shell", "available": kubectl_available, "reason": None if kubectl_available else "kubectl not found in PATH"},
+                ],
+            },
+            {
+                "id": "gcp_logging",
+                "label": "GCP Logging",
+                "available": True,
+                "reason": None,
+                "tools": [
+                    {"name": "gcloud_logging_read_command", "available": True, "reason": None},
+                ],
+            },
+            {
+                "id": "opsgenie",
+                "label": "OpsGenie",
+                "available": genie_key_set,
+                "reason": None if genie_key_set else "Set env var GENIE_KEY to enable OpsGenie tools",
+                "tools": [
+                    {
+                        "name": "opsgenie_fetch_alerts_tool",
+                        "available": genie_key_set,
+                        "reason": None if genie_key_set else "Missing GENIE_KEY",
+                    },
+                    {
+                        "name": "opsgenie_fetch_single_alert_tool",
+                        "available": genie_key_set,
+                        "reason": None if genie_key_set else "Missing GENIE_KEY",
+                    },
+                    {
+                        "name": "opsgenie_update_alert_tool",
+                        "available": genie_key_set,
+                        "reason": None if genie_key_set else "Missing GENIE_KEY",
+                    },
+                ],
+            },
+        ],
+    }
+
+
 @sio.event  # type: ignore[untyped-decorator]
 async def connect(sid: str, environ: dict[str, Any]) -> None:
     await sio.emit("status", {"type": "status", "status": "idle"}, room=sid)
+    # Best-effort: emit immediately. The UI also requests capabilities on its "connect" event
+    # to avoid races where this message could be missed.
+    await sio.emit("capabilities", _capabilities_payload(), room=sid)
+
+
+@sio.on("get_capabilities")  # type: ignore[untyped-decorator]
+async def get_capabilities(sid: str, data: Any) -> None:
+    await sio.emit("capabilities", _capabilities_payload(), room=sid)
 
 
 @sio.event  # type: ignore[untyped-decorator]

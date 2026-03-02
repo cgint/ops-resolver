@@ -1,0 +1,142 @@
+"""CLI bridge to expose ops-resolver Python tools to pi-coding-agent skills.
+
+Pi skills are documentation/instructions + optional helper scripts.
+This bridge is the single execution entry point that calls the existing tool
+functions (the same ones used by the ops-resolver ReAct loop).
+
+Run via uv for correct deps:
+  uv run python src/pi_skill_bridge.py --help
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from tool_gcloud_log_agent_filter import gcloud_logging_read_command
+from tool_opsgenie import (
+    opsgenie_fetch_alerts_tool,
+    opsgenie_fetch_single_alert_tool,
+    opsgenie_update_alert_tool,
+)
+from tool_shell import kubectl_shell
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="pi-skill-bridge",
+        description=(
+            "Bridge CLI that exposes ops-resolver tools (k8s, gcp logs, opsgenie) "
+            "for use from pi-coding-agent skills."
+        ),
+    )
+
+    sub = parser.add_subparsers(dest="cmd")
+
+    # k8s
+    p_k8s = sub.add_parser("k8s", help="Run allowlisted kubectl commands via tool_shell.kubectl_shell")
+    p_k8s.add_argument(
+        "command",
+        nargs=argparse.REMAINDER,
+        help=(
+            "Command to run. Examples: kubectl get pods -A | kubectl logs <pod> -n <ns>. "
+            "You can pass it as a single quoted string or as multiple args."
+        ),
+    )
+
+    # gcp logs
+    p_logs = sub.add_parser("gcp-logs", help="Fetch & AI-filter Google Cloud logs")
+    p_logs.add_argument("--project-id", required=True)
+    p_logs.add_argument("--query", required=True)
+    p_logs.add_argument("--start", required=True, help='ISO time, e.g. "2026-01-01T00:00:00Z"')
+    p_logs.add_argument("--end", required=True, help='ISO time, e.g. "2026-01-01T01:00:00Z"')
+    p_logs.add_argument("--goal", required=True, help="What to look for in the logs")
+
+    # opsgenie
+    p_og = sub.add_parser("opsgenie", help="OpsGenie alert operations")
+    og_sub = p_og.add_subparsers(dest="opsgenie_cmd")
+
+    p_og_list = og_sub.add_parser("list", help="List open, unacknowledged alerts")
+    p_og_list.add_argument("--max-alerts", type=int, default=10)
+
+    p_og_get = og_sub.add_parser("get", help="Fetch a single alert")
+    p_og_get.add_argument("--alert-id", required=True)
+
+    p_og_note = og_sub.add_parser("note", help="Add analysis note + tag alert as analysed")
+    p_og_note.add_argument("--alert-id", required=True)
+    p_og_note.add_argument("--note", required=True)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        # argparse uses SystemExit(2) on parse errors and SystemExit(0) for --help
+        code = exc.code if isinstance(exc.code, int) else 2
+        return int(code)
+
+    if args.cmd is None:
+        # No subcommand -> show help
+        parser.print_help(sys.stderr)
+        return 2
+
+    try:
+        if args.cmd == "k8s":
+            parts = list(args.command or [])
+            if not parts:
+                print("Error: k8s requires a command", file=sys.stderr)
+                return 2
+            command = " ".join(parts).strip()
+            out = kubectl_shell(command)
+            print(out)
+            return 0
+
+        if args.cmd == "gcp-logs":
+            out = gcloud_logging_read_command(
+                project_id=args.project_id,
+                query=args.query,
+                start_time=args.start,
+                end_time=args.end,
+                ai_analyse_for_goal=args.goal,
+            )
+            print(out)
+            return 0
+
+        if args.cmd == "opsgenie":
+            if args.opsgenie_cmd is None:
+                # show opsgenie help
+                parser.parse_args(["opsgenie", "--help"])
+                return 2
+
+            if args.opsgenie_cmd == "list":
+                out = opsgenie_fetch_alerts_tool(max_alerts=int(args.max_alerts))
+                print(out)
+                return 0
+
+            if args.opsgenie_cmd == "get":
+                out = opsgenie_fetch_single_alert_tool(alert_id=str(args.alert_id))
+                print(out)
+                return 0
+
+            if args.opsgenie_cmd == "note":
+                out = opsgenie_update_alert_tool(alert_id=str(args.alert_id), note=str(args.note))
+                print(out)
+                return 0
+
+            print(f"Error: unknown opsgenie subcommand: {args.opsgenie_cmd}", file=sys.stderr)
+            return 2
+
+        print(f"Error: unknown command: {args.cmd}", file=sys.stderr)
+        return 2
+
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

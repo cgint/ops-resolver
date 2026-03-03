@@ -14,6 +14,7 @@ import argparse
 import sys
 
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
+from tool_gitsearch import gitsearch_query_json
 from tool_opsgenie import (
     opsgenie_fetch_alerts_tool,
     opsgenie_fetch_single_alert_tool,
@@ -65,6 +66,37 @@ def _build_parser() -> argparse.ArgumentParser:
     p_og_note = og_sub.add_parser("note", help="Add analysis note + tag alert as analysed")
     p_og_note.add_argument("--alert-id", required=True)
     p_og_note.add_argument("--note", required=True)
+
+    # gitsearch (internal GitLab-wide search)
+    p_gs = sub.add_parser(
+        "gitsearch",
+        help="Search across GitLab repos via internal gitsearch service (slow/heavy; throttled by default)",
+    )
+    p_gs.add_argument("--query", required=True, help="Search string")
+    p_gs.add_argument("--timeout-s", type=int, default=240, help="HTTP timeout (service can be slow)")
+    p_gs.add_argument(
+        "--max-links",
+        type=int,
+        default=30,
+        help="Max number of extracted links to include in output",
+    )
+    p_gs.add_argument(
+        "--max-bytes",
+        type=int,
+        default=200_000,
+        help="Max bytes to download (responses can be large)",
+    )
+    p_gs.add_argument(
+        "--min-interval-s",
+        type=int,
+        default=20,
+        help="Throttle: minimum seconds between calls (avoid rate limits)",
+    )
+    p_gs.add_argument(
+        "--insecure-tls",
+        action="store_true",
+        help="Disable TLS verification (internal only; use if corporate certs cause issues)",
+    )
 
     return parser
 
@@ -129,6 +161,18 @@ def main(argv: list[str] | None = None) -> int:
 
             print(f"Error: unknown opsgenie subcommand: {args.opsgenie_cmd}", file=sys.stderr)
             return 2
+
+        if args.cmd == "gitsearch":
+            out = gitsearch_query_json(
+                query=str(args.query),
+                timeout_s=int(args.timeout_s),
+                max_links=int(args.max_links),
+                max_bytes=int(args.max_bytes),
+                min_interval_s=int(args.min_interval_s),
+                insecure_tls=bool(args.insecure_tls),
+            )
+            print(out)
+            return 0
 
         print(f"Error: unknown command: {args.cmd}", file=sys.stderr)
         return 2

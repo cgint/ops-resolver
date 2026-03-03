@@ -22,8 +22,14 @@
 
 ### Using `glab`
 
-- You may use the `glab` CLI to fetch information about repositories (metadata, search, files, MR/issue context).
+- You may use the `glab` CLI to fetch information about repositories (metadata, **quick code search**, **fetch single file contents**, MR/issue context).
 - Use `glab` especially when you need repo information without opening the browser.
+- For quick “just show me where this string appears” inside a repo (without cloning/pulling), you can use GitLab’s search API via:
+  - `glab api "/projects/<project_id>/search?scope=blobs&search=<query>"`
+- For quick “just show me that file” (without cloning/pulling), you can fetch file content via:
+  - `glab api "/projects/<project_id>/repository/files/<url-encoded-path>?ref=<branch>"`
+
+(When you are inside a local repo checkout, you can often use `glab api` placeholders like `projects/:id/...`.)
 
 ### Heavy GitLab search (gitsearch service)
 

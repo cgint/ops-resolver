@@ -15,6 +15,7 @@ import sys
 
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
 from tool_gitsearch import gitsearch_query_json
+from tool_gitlab_multi_repo_search_glab import gitlab_multi_repo_search_glab_json
 from tool_opsgenie import (
     opsgenie_fetch_alerts_tool,
     opsgenie_fetch_single_alert_tool,
@@ -98,6 +99,44 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Disable TLS verification (internal only; use if corporate certs cause issues)",
     )
 
+    # gitlab multi-repo search via glab
+    p_gms = sub.add_parser(
+        "gitlab-multi-search",
+        help="Search code across many GitLab projects by orchestrating `glab api` calls (bounded concurrency)",
+    )
+    p_gms.add_argument("--query", required=True, help="Search string")
+    p_gms.add_argument(
+        "--group-id",
+        action="append",
+        type=int,
+        default=[],
+        help="GitLab group id to search in (repeatable). If omitted, uses default prio group name matchers.",
+    )
+    p_gms.add_argument(
+        "--group-match",
+        action="append",
+        default=[],
+        help="Group name glob to include (repeatable), e.g. 'devsupport*'. If provided, overrides default prio list.",
+    )
+    p_gms.add_argument("--concurrency", type=int, default=4)
+    p_gms.add_argument("--max-projects", type=int, default=300)
+    p_gms.add_argument("--per-project-limit", type=int, default=20)
+    p_gms.add_argument("--timeout-s", type=int, default=40)
+    p_gms.add_argument("--max-retries", type=int, default=3)
+    p_gms.add_argument("--base-backoff-s", type=float, default=2.0)
+    p_gms.add_argument(
+        "--include-subgroups",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include subgroup projects when listing group projects",
+    )
+    p_gms.add_argument(
+        "--include-archived",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Include archived projects (default: false)",
+    )
+
     return parser
 
 
@@ -170,6 +209,25 @@ def main(argv: list[str] | None = None) -> int:
                 max_bytes=int(args.max_bytes),
                 min_interval_s=int(args.min_interval_s),
                 insecure_tls=bool(args.insecure_tls),
+            )
+            print(out)
+            return 0
+
+        if args.cmd == "gitlab-multi-search":
+            group_ids = [int(x) for x in (args.group_id or [])]
+            group_matchers = [str(x) for x in (args.group_match or [])]
+            out = gitlab_multi_repo_search_glab_json(
+                query=str(args.query),
+                group_ids=group_ids or None,
+                group_name_matchers=group_matchers or None,
+                concurrency=int(args.concurrency),
+                max_projects=int(args.max_projects),
+                per_project_limit=int(args.per_project_limit),
+                timeout_s=int(args.timeout_s),
+                max_retries=int(args.max_retries),
+                base_backoff_s=float(args.base_backoff_s),
+                include_subgroups=bool(args.include_subgroups),
+                include_archived=bool(args.include_archived),
             )
             print(out)
             return 0

@@ -101,3 +101,56 @@ def test_bridge_routes_to_opsgenie(monkeypatch: pytest.MonkeyPatch, capsys: pyte
     out3 = capsys.readouterr().out
     assert code3 == 0
     assert out3.strip() == "NOTE-a1-hello"
+
+
+def test_bridge_routes_to_gitlab_multi_search(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import pi_skill_bridge
+
+    from typing import Any
+
+    seen: dict[str, Any] = {}
+
+    def _fake_multi_search_json(**kwargs: object) -> str:
+        seen.update(kwargs)
+        return "{\"ok\": true}"
+
+    monkeypatch.setattr(pi_skill_bridge, "gitlab_multi_repo_search_glab_json", _fake_multi_search_json)
+
+    code = pi_skill_bridge.main(
+        [
+            "gitlab-multi-search",
+            "--query",
+            "hello world",
+            "--group-id",
+            "123",
+            "--concurrency",
+            "4",
+            "--max-projects",
+            "10",
+            "--per-project-limit",
+            "7",
+            "--timeout-s",
+            "9",
+            "--max-retries",
+            "2",
+            "--base-backoff-s",
+            "1.5",
+            "--no-include-subgroups",
+            "--include-archived",
+        ]
+    )
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert out.strip() == "{\"ok\": true}"
+    assert seen["query"] == "hello world"
+    assert seen["group_ids"] == [123]
+    assert seen["group_name_matchers"] is None
+    assert seen["concurrency"] == 4
+    assert seen["max_projects"] == 10
+    assert seen["per_project_limit"] == 7
+    assert seen["timeout_s"] == 9
+    assert seen["max_retries"] == 2
+    assert abs(float(seen["base_backoff_s"]) - 1.5) < 1e-9
+    assert seen["include_subgroups"] is False
+    assert seen["include_archived"] is True

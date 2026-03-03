@@ -175,11 +175,11 @@ def gitsearch_query(
     # Prefer links that look like GitLab file/repo hits.
     preferred: list[str] = []
     other: list[str] = []
-    for l in links:
-        if "gitlab" in l or "/-/blob/" in l or "/-/tree/" in l or "/-/search" in l:
-            preferred.append(l)
+    for link in links:
+        if "gitlab" in link or "/-/blob/" in link or "/-/tree/" in link or "/-/search" in link:
+            preferred.append(link)
         else:
-            other.append(l)
+            other.append(link)
 
     merged = preferred + other
 

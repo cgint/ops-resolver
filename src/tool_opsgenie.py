@@ -7,7 +7,6 @@ from datetime import datetime, UTC
 from typing import Any
 
 import dspy  # type: ignore[import-untyped]
-import pandas as pd  # type: ignore[import-untyped]
 from opsgenie_sdk import (  # type: ignore[import-untyped]
     AddDetailsToAlertPayload,
     AddTagsToAlertPayload,
@@ -27,19 +26,17 @@ def _missing_genie_key_message() -> str:
     return "Error: Env-var GENIE_KEY is not set. This is required to access the OpsGenie API."
 
 
-def _add_human_readable_dates(df: Any) -> Any:
-    """Add *_string columns if timestamp columns exist.
-
-    OpsGenie alert dicts typically contain epoch-ms values for these fields:
-    - last_occurred_at
-    - created_at
-    - updated_at
-    """
-
-    for col in ["last_occurred_at", "created_at", "updated_at"]:
-        if col in df.columns:
-            df[f"{col}_string"] = pd.to_datetime(df[col], unit="ms", utc=True).dt.strftime(DATE_TIME_STRING_FORMAT)
-    return df
+def _add_human_readable_dates_list(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Add *_string keys for epoch-ms timestamp fields in each alert dict."""
+    for alert in alerts:
+        for col in ["last_occurred_at", "created_at", "updated_at"]:
+            val = alert.get(col)
+            if val is not None:
+                try:
+                    alert[f"{col}_string"] = datetime.fromtimestamp(int(val) / 1000, tz=UTC).strftime(DATE_TIME_STRING_FORMAT)
+                except (TypeError, ValueError, OSError):
+                    pass
+    return alerts
 
 
 
@@ -133,14 +130,10 @@ def opsgenie_fetch_alerts_tool(max_alerts: int = 10) -> str:
         if not alert_dicts:
             return "[]"
 
-        df = pd.DataFrame(alert_dicts)
-        df = _add_human_readable_dates(df)
+        alert_dicts = _add_human_readable_dates_list(alert_dicts)
+        alert_dicts = [a for a in alert_dicts if not a.get("acknowledged")]
 
-        if "acknowledged" in df.columns:
-            df = df[~df["acknowledged"].astype(bool)]
-
-        # JSON-formatted list
-        return str(df.to_json(indent=2, orient="records"))
+        return json.dumps(alert_dicts, indent=2, default=str)
 
     except Exception as exc:
         logging.error("Error fetching OpsGenie alerts: %s", exc)

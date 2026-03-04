@@ -42,11 +42,6 @@ def _add_human_readable_dates(df: Any) -> Any:
     return df
 
 
-def _unset_analysis_note_if_preexisting(df: Any) -> Any:
-    if "analysis_note" in df.columns:
-        df["analysis_note"] = None
-    return df
-
 
 def get_opsgenie_alert_api() -> Any:
     """Create an OpsGenie AlertApi client.
@@ -77,6 +72,23 @@ def _fetch_alert_details(alert_api: Any, alert_id: str) -> Any | None:
     return response.data if getattr(response, "data", None) is not None else None
 
 
+def _fetch_alert_notes(alert_api: Any, alert_id: str) -> list[dict[str, Any]]:
+    """Fetch notes for an alert. Returns empty list on failure."""
+    try:
+        response = alert_api.list_notes(alert_id)
+        notes_data = getattr(response, "data", None) or []
+        return [
+            {
+                "owner": getattr(n, "owner", None),
+                "note": getattr(n, "note", None),
+                "created_at": str(getattr(n, "created_at", None)),
+            }
+            for n in notes_data
+        ]
+    except Exception:
+        return []
+
+
 def opsgenie_fetch_alerts_tool(max_alerts: int = 10) -> str:
     """Fetch open, unacknowledged OpsGenie alerts (priority >= P3).
 
@@ -101,24 +113,28 @@ def opsgenie_fetch_alerts_tool(max_alerts: int = 10) -> str:
         data = getattr(api_response, "data", None) or []
         alert_ids = [item.id for item in data if getattr(item, "id", None)]
 
-        alerts: list[Any] = []
+        alert_dicts: list[dict[str, Any]] = []
 
-        def fetch_one(aid: str) -> Any | None:
-            return _fetch_alert_details(alert_api, aid)
+        def fetch_one(aid: str) -> dict[str, Any] | None:
+            alert = _fetch_alert_details(alert_api, aid)
+            if alert is None:
+                return None
+            d = _alert_to_dict(alert)
+            d["notes"] = _fetch_alert_notes(alert_api, aid)
+            return d
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
             futures = [executor.submit(fetch_one, aid) for aid in alert_ids]
             for fut in concurrent.futures.as_completed(futures):
-                alert = fut.result()
-                if alert is not None:
-                    alerts.append(alert)
+                result = fut.result()
+                if result is not None:
+                    alert_dicts.append(result)
 
-        if not alerts:
+        if not alert_dicts:
             return "[]"
 
-        df = pd.DataFrame([_alert_to_dict(a) for a in alerts])
+        df = pd.DataFrame(alert_dicts)
         df = _add_human_readable_dates(df)
-        df = _unset_analysis_note_if_preexisting(df)
 
         if "acknowledged" in df.columns:
             df = df[~df["acknowledged"].astype(bool)]
@@ -148,6 +164,7 @@ def opsgenie_fetch_single_alert_tool(alert_id: str) -> str:
             return json.dumps({"error": "not_found", "alert_id": alert_id}, indent=2)
 
         data = _alert_to_dict(alert)
+        data["notes"] = _fetch_alert_notes(alert_api, str(alert_id).strip())
 
         # Add human readable dates if the ms fields are present
         for col in ["last_occurred_at", "created_at", "updated_at"]:

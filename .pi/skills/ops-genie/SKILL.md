@@ -51,3 +51,36 @@ uv run python src/pi_skill_bridge.py opsgenie note \
   `https://smec.app.eu.opsgenie.com/alert/detail/<alert_id>/details`,
   the `<alert_id>` segment is usually the correct value to pass to `--alert-id`.
 - The update command tags alerts with the repository's configured analysed-tag and stores the note as an alert detail.
+
+## Parsing the output
+
+The `opsgenie list` command outputs a **JSON array** on stdout. Parse it directly with `json.loads()` / `json.load()`:
+
+```python
+import json, subprocess
+result = subprocess.check_output(["uv", "run", "python", "src/pi_skill_bridge.py", "opsgenie", "list"])
+alerts = json.loads(result)
+```
+
+### Key fields per alert
+
+| Field | Description |
+|---|---|
+| `tiny_id` | Short human-readable alert number |
+| `id` | Full alert ID (use for `get`/`note` commands) |
+| `message` | Alert title |
+| `status` | `open` / `closed` |
+| `priority` | `P1`–`P5` |
+| `owner` | Assignee email, or empty string if unassigned |
+| `tags` | List of strings (e.g. `ops-agent-analysed`, `prod`) |
+| `details` | Dict of key/value metadata; `analysis_note` lives here if present |
+| `notes` | List of `{note: str, ...}` objects added by humans or the agent |
+| `created_at_string` | ISO 8601 timestamp (human-readable, already formatted) |
+| `last_occurred_at_string` | ISO 8601 timestamp of most recent occurrence |
+
+## Learnings
+
+- **Use `json.loads()` directly** — the output is clean standard JSON (`json.dumps` with `default=str`). No need for `raw_decode` workarounds or temp-file gymnastics.
+- **`owner` is the assignee field** — not `assignee`. Empty string means unassigned.
+- **Notes from humans are in `notes[]`**, not `details`. Agent analysis is in `details.analysis_note`.
+- **Avoid pandas for JSON serialisation** — the previous implementation used `df.to_json(orient="records")` which could produce non-standard JSON literals (`NaN`, `Infinity`) causing `json.loads` to fail. The fix was to use `json.dumps(..., default=str)` directly on the list of dicts.

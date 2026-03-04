@@ -21,6 +21,8 @@ uv run python src/pi_skill_bridge.py opsgenie list --max-alerts 10
 
 ### Fetch a single alert
 
+FYI: Already analysed alerts are tagged with 'ops-agent-analysed'. In that case the analysis can then be found in alert details as 'analysis_note'.
+
 ```bash
 uv run python src/pi_skill_bridge.py opsgenie get --alert-id "<alert_id>"
 ```
@@ -34,6 +36,8 @@ Passing only the UUID prefix (e.g. `b9763b8b-5d87-4144-9c2a-f4f7ac03da17`) may r
 - `40401: Alert with id [...] not found`
 
 ### Add an analysis note (and tag as analysed)
+
+Make the root-cause analysis short and concise so that a human has all neccessary information and citations to understand the analysis result without needing to ask follow-up questions.
 
 ```bash
 uv run python src/pi_skill_bridge.py opsgenie note \

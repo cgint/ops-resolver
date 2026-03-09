@@ -1,22 +1,14 @@
 #!/bin/bash
-# Required: GENIE_KEY (OpsGenie), ATTL_EMAIL, ATTL_KEY (Confluence)
-# either in environment vars or .env file
 
-# Source .env file if it exists in the current directory.
-# See .env.example for a sample.
 if [ -f .env ]; then
-    echo "Sourcing .env file"
+    echo "Sourcing .env file ..."
     set -a
     source .env
     set +a
-else
-    echo "No .env file found"
-    echo "Required environment variables not set"
-    exit 1
 fi
 
 if [ -z "$GENIE_KEY" ] || [ -z "$ATTL_EMAIL" ] || [ -z "$ATTL_KEY" ]; then
-    echo "Required environment variables not set. Neither in environment vars nor .env file."
+    echo "Missing required env vars (GENIE_KEY, ATTL_EMAIL, ATTL_KEY). See .env.example"
     exit 1
 fi
 

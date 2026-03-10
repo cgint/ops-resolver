@@ -13,11 +13,21 @@ This skill exposes ops-resolver's OpsGenie tools via a CLI bridge.
 
 ## Usage
 
-### List alerts
+### List alerts (recommended: normalized + open-only)
+
+```bash
+uv run python src/pi_skill_bridge.py opsgenie list --max-alerts 10 --open-only --pretty
+```
+
+### List alerts (raw)
 
 ```bash
 uv run python src/pi_skill_bridge.py opsgenie list --max-alerts 10
 ```
+
+Notes:
+- `--open-only` filters to `status=open`.
+- `--pretty` outputs a normalized, stable JSON schema (selected fields + notes/details), which is easier to process downstream.
 
 ### Fetch a single alert
 
@@ -52,17 +62,30 @@ uv run python src/pi_skill_bridge.py opsgenie note \
   the `<alert_id>` segment is usually the correct value to pass to `--alert-id`.
 - The update command tags alerts with the repository's configured analysed-tag and stores the note as an alert detail.
 
-## Parsing the output
+## Using from Python (preferred)
 
-The `opsgenie list` command outputs a **JSON array** on stdout. Parse it directly with `json.loads()` / `json.load()`:
+Do **not** shell out and parse JSON in Python.
+
+Use the importable helper:
 
 ```python
-import json, subprocess
-result = subprocess.check_output(["uv", "run", "python", "src/pi_skill_bridge.py", "opsgenie", "list"])
-alerts = json.loads(result)
+from pi_skill_bridge import opsgenie_list_alerts
+
+alerts = opsgenie_list_alerts(max_alerts=10, open_only=True, pretty=True)
 ```
 
-### Key fields per alert
+## Using from CLI tools
+
+The `opsgenie list` command prints JSON on stdout (useful for shell pipelines).
+
+Example (jq):
+
+```bash
+uv run python src/pi_skill_bridge.py opsgenie list --max-alerts 50 --open-only --pretty \
+  | jq -r '.[] | "[\(.priority)] #\(.tiny_id) \(.status) \(.owner // "(unassigned)") — \(.message)"'
+```
+
+### Key fields per alert (with `--pretty`)
 
 | Field | Description |
 |---|---|
@@ -73,14 +96,15 @@ alerts = json.loads(result)
 | `priority` | `P1`–`P5` |
 | `owner` | Assignee email, or empty string if unassigned |
 | `tags` | List of strings (e.g. `ops-agent-analysed`, `prod`) |
-| `details` | Dict of key/value metadata; `analysis_note` lives here if present |
+| `analysis_note` | Extracted from `details.analysis_note` / `details.analysis` when present |
+| `details` | Dict of key/value metadata (raw), included for completeness |
 | `notes` | List of `{note: str, ...}` objects added by humans or the agent |
 | `created_at_string` | ISO 8601 timestamp (human-readable, already formatted) |
 | `last_occurred_at_string` | ISO 8601 timestamp of most recent occurrence |
 
 ## Learnings
 
-- **Use `json.loads()` directly** — the output is clean standard JSON (`json.dumps` with `default=str`). No need for `raw_decode` workarounds or temp-file gymnastics.
+- For **Python** usage, prefer the `opsgenie_list_alerts(...)` helper instead of running the CLI and parsing JSON.
 - **`owner` is the assignee field** — not `assignee`. Empty string means unassigned.
-- **Notes from humans are in `notes[]`**, not `details`. Agent analysis is in `details.analysis_note`.
-- **Avoid pandas for JSON serialisation** — the previous implementation used `df.to_json(orient="records")` which could produce non-standard JSON literals (`NaN`, `Infinity`) causing `json.loads` to fail. The fix was to use `json.dumps(..., default=str)` directly on the list of dicts.
+- **Notes from humans are in `notes[]`**, not `details`. Agent analysis is exposed as `analysis_note` in `--pretty` output.
+- Output is standard JSON (safe for CLI tooling like `jq`).

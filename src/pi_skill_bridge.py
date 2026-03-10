@@ -11,17 +11,66 @@ Run via uv for correct deps:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from typing import Any
 
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
 from tool_gitsearch import gitsearch_query_json
 from tool_gitlab_multi_repo_search_glab import gitlab_multi_repo_search_glab_json
 from tool_opsgenie import (
+    opsgenie_fetch_alerts,
     opsgenie_fetch_alerts_tool,
     opsgenie_fetch_single_alert_tool,
     opsgenie_update_alert_tool,
 )
 from tool_shell import kubectl_shell
+
+
+def _normalize_opsgenie_alert(alert: dict[str, Any]) -> dict[str, Any]:
+    details = alert.get("details") or {}
+    if not isinstance(details, dict):
+        details = {"value": details}
+
+    # Keep the schema stable and small; preserve the most useful fields for downstream processing.
+    return {
+        "id": alert.get("id"),
+        "tiny_id": alert.get("tiny_id"),
+        "message": alert.get("message"),
+        "status": alert.get("status"),
+        "priority": alert.get("priority"),
+        "owner": alert.get("owner"),
+        "acknowledged": alert.get("acknowledged"),
+        "created_at": alert.get("created_at"),
+        "created_at_string": alert.get("created_at_string"),
+        "last_occurred_at": alert.get("last_occurred_at"),
+        "last_occurred_at_string": alert.get("last_occurred_at_string"),
+        "updated_at": alert.get("updated_at"),
+        "updated_at_string": alert.get("updated_at_string"),
+        "tags": alert.get("tags") or [],
+        "source": alert.get("source"),
+        "entity": alert.get("entity"),
+        "analysis_note": details.get("analysis_note") or details.get("analysis"),
+        "details": details,
+        "notes": alert.get("notes") or [],
+    }
+
+
+def opsgenie_list_alerts(*, max_alerts: int = 10, open_only: bool = False, pretty: bool = False) -> list[dict[str, Any]]:
+    """List OpsGenie alerts as Python objects.
+
+    Python-native API (no shelling out, no JSON parsing). Suitable for repo-internal callers.
+    """
+
+    alerts = opsgenie_fetch_alerts(max_alerts=int(max_alerts))
+
+    if open_only:
+        alerts = [a for a in alerts if str(a.get("status", "")).lower() == "open"]
+
+    if pretty:
+        alerts = [_normalize_opsgenie_alert(a) for a in alerts]
+
+    return alerts
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -58,8 +107,24 @@ def _build_parser() -> argparse.ArgumentParser:
     p_og = sub.add_parser("opsgenie", help="OpsGenie alert operations")
     og_sub = p_og.add_subparsers(dest="opsgenie_cmd")
 
-    p_og_list = og_sub.add_parser("list", help="List open, unacknowledged alerts")
+    p_og_list = og_sub.add_parser(
+        "list",
+        help=(
+            "List OpsGenie alerts (default: raw alert detail objects as returned by tool_opsgenie). "
+            "Use --pretty for a normalized, stable JSON schema."
+        ),
+    )
     p_og_list.add_argument("--max-alerts", type=int, default=10)
+    p_og_list.add_argument(
+        "--open-only",
+        action="store_true",
+        help="Filter results to status=open (case-insensitive).",
+    )
+    p_og_list.add_argument(
+        "--pretty",
+        action="store_true",
+        help="Output normalized JSON with selected key fields + notes/details for easier processing.",
+    )
 
     p_og_get = og_sub.add_parser("get", help="Fetch a single alert")
     p_og_get.add_argument("--alert-id", required=True)
@@ -184,8 +249,22 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
 
             if args.opsgenie_cmd == "list":
-                out = opsgenie_fetch_alerts_tool(max_alerts=int(args.max_alerts))
-                print(out)
+                if not getattr(args, "open_only", False) and not getattr(args, "pretty", False):
+                    out = opsgenie_fetch_alerts_tool(max_alerts=int(args.max_alerts))
+                    print(out)
+                    return 0
+
+                try:
+                    alerts = opsgenie_list_alerts(
+                        max_alerts=int(args.max_alerts),
+                        open_only=bool(getattr(args, "open_only", False)),
+                        pretty=bool(getattr(args, "pretty", False)),
+                    )
+                except Exception as exc:
+                    print(f"Error: {exc}", file=sys.stderr)
+                    return 1
+
+                print(json.dumps(alerts, indent=2, sort_keys=True, default=str))
                 return 0
 
             if args.opsgenie_cmd == "get":

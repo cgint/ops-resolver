@@ -86,56 +86,61 @@ def _fetch_alert_notes(alert_api: Any, alert_id: str) -> list[dict[str, Any]]:
         return []
 
 
+def opsgenie_fetch_alerts(max_alerts: int = 10) -> list[dict[str, Any]]:
+    """Fetch open, unacknowledged OpsGenie alerts (priority >= P3) as Python objects.
+
+    This is the Python-native API (no JSON roundtrip). It raises on errors (e.g. missing GENIE_KEY).
+    """
+
+    alert_api = get_opsgenie_alert_api()
+
+    api_response = alert_api.list_alerts(
+        query=OPSGENIE_DEFAULT_QUERY,
+        limit=max_alerts,
+    )
+
+    data = getattr(api_response, "data", None) or []
+    alert_ids = [item.id for item in data if getattr(item, "id", None)]
+
+    alert_dicts: list[dict[str, Any]] = []
+
+    def fetch_one(aid: str) -> dict[str, Any] | None:
+        alert = _fetch_alert_details(alert_api, aid)
+        if alert is None:
+            return None
+        d = _alert_to_dict(alert)
+        d["notes"] = _fetch_alert_notes(alert_api, aid)
+        return d
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(fetch_one, aid) for aid in alert_ids]
+        for fut in concurrent.futures.as_completed(futures):
+            result = fut.result()
+            if result is not None:
+                alert_dicts.append(result)
+
+    if not alert_dicts:
+        return []
+
+    alert_dicts = _add_human_readable_dates_list(alert_dicts)
+    alert_dicts = [a for a in alert_dicts if not a.get("acknowledged")]
+
+    return alert_dicts
+
+
 def opsgenie_fetch_alerts_tool(max_alerts: int = 10) -> str:
     """Fetch open, unacknowledged OpsGenie alerts (priority >= P3).
 
-    Args:
-        max_alerts: Maximum number of alerts to fetch.
-
-    Returns:
-        JSON string (array of alert detail objects).
+    Returns JSON string (array of alert detail objects).
     """
 
     try:
-        alert_api = get_opsgenie_alert_api()
-    except Exception as exc:
-        return str(exc)
-
-    try:
-        api_response = alert_api.list_alerts(
-            query=OPSGENIE_DEFAULT_QUERY,
-            limit=max_alerts,
-        )
-
-        data = getattr(api_response, "data", None) or []
-        alert_ids = [item.id for item in data if getattr(item, "id", None)]
-
-        alert_dicts: list[dict[str, Any]] = []
-
-        def fetch_one(aid: str) -> dict[str, Any] | None:
-            alert = _fetch_alert_details(alert_api, aid)
-            if alert is None:
-                return None
-            d = _alert_to_dict(alert)
-            d["notes"] = _fetch_alert_notes(alert_api, aid)
-            return d
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [executor.submit(fetch_one, aid) for aid in alert_ids]
-            for fut in concurrent.futures.as_completed(futures):
-                result = fut.result()
-                if result is not None:
-                    alert_dicts.append(result)
-
-        if not alert_dicts:
-            return "[]"
-
-        alert_dicts = _add_human_readable_dates_list(alert_dicts)
-        alert_dicts = [a for a in alert_dicts if not a.get("acknowledged")]
-
+        alert_dicts = opsgenie_fetch_alerts(max_alerts=max_alerts)
         return json.dumps(alert_dicts, indent=2, default=str)
-
     except Exception as exc:
+        # Preserve the previous tool contract: return a clear error string instead of raising.
+        if "GENIE_KEY" in str(exc):
+            return str(exc)
         logging.error("Error fetching OpsGenie alerts: %s", exc)
         return f"Error fetching alerts: {exc}\nTRACEBACK:\n{traceback.format_exc()}"
 

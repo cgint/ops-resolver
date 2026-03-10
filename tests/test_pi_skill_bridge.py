@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -101,6 +102,42 @@ def test_bridge_routes_to_opsgenie(monkeypatch: pytest.MonkeyPatch, capsys: pyte
     out3 = capsys.readouterr().out
     assert code3 == 0
     assert out3.strip() == "NOTE-a1-hello"
+
+
+def test_bridge_opsgenie_list_open_only_pretty(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import pi_skill_bridge
+
+    payload = [
+        {
+            "id": "a1",
+            "tiny_id": "1",
+            "message": "m1",
+            "status": "open",
+            "priority": "P2",
+            "owner": "alice@example.com",
+            "tags": ["prod"],
+            "created_at": 123,
+            "created_at_string": "2026-01-01T00:00:00Z",
+            "last_occurred_at": 456,
+            "last_occurred_at_string": "2026-01-01T01:00:00Z",
+            "details": {"analysis_note": "rca"},
+            "notes": [{"owner": "bob", "note": "n1", "created_at": "2026-01-01T02:00:00Z"}],
+        },
+        {"id": "a2", "status": "closed", "message": "m2"},
+    ]
+
+    monkeypatch.setattr(pi_skill_bridge, "opsgenie_fetch_alerts", lambda max_alerts=10: payload)
+
+    code = pi_skill_bridge.main(["opsgenie", "list", "--max-alerts", "7", "--open-only", "--pretty"])
+    out = capsys.readouterr().out
+
+    assert code == 0
+    data = json.loads(out)
+    assert isinstance(data, list)
+    assert [a["id"] for a in data] == ["a1"]
+    assert data[0]["analysis_note"] == "rca"
+    assert data[0]["owner"] == "alice@example.com"
+    assert data[0]["status"] == "open"
 
 
 def test_bridge_routes_to_gitlab_multi_search(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

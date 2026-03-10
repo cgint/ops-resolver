@@ -35,3 +35,9 @@
 
 - The internal gitsearch service is **slow/heavy** and can hit rate limits.
 - Use it **sparingly** and only after local Workspace search.
+
+## Tool usage philosophy (avoid workarounds)
+
+- Prefer using the **existing tool interfaces** in this repo (e.g. `src/pi_skill_bridge.py`, `src/tool_*.py`) over “working around” them via extra layers (shelling out, re-parsing our own JSON, etc.).
+- If the available tool/CLI **doesn’t fit the task**, say so explicitly and ask the user; then propose 1–2 concrete options (e.g. add a flag like `--pretty`, expose a Python-native function, or adjust output schema) and implement the agreed improvement.
+- Tools are **not set in stone** here: they exist to support the user + agent workflow. When friction appears, improve the tool instead of baking in brittle patterns.

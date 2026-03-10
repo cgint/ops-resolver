@@ -1,6 +1,6 @@
 ---
 name: workspace-search
-description: Workspace-first code/doc search across local checkouts under /Users/christian.gintenreiter/dev/Workspace
+description: Workspace-first code/doc search across local checkouts under $SMEC_PRODUCTS_HOME
 ---
 
 # workspace-search
@@ -9,20 +9,20 @@ description: Workspace-first code/doc search across local checkouts under /Users
 
 Before using GitLab-wide search (gitsearch), **search locally first** in:
 
-- `/Users/christian.gintenreiter/dev/Workspace/`
+- `$SMEC_PRODUCTS_HOME/`
 
 ## Common commands
 
 ### Fast text search
 
 ```bash
-rg -n "<pattern>" /Users/christian.gintenreiter/dev/Workspace
+rg -n "<pattern>" $SMEC_PRODUCTS_HOME
 ```
 
 ### Find files by name
 
 ```bash
-find /Users/christian.gintenreiter/dev/Workspace -name "*<pattern>*" -maxdepth 6
+find $SMEC_PRODUCTS_HOME -name "*<pattern>*" -maxdepth 6
 ```
 
 ## Repo freshness check
@@ -30,7 +30,7 @@ find /Users/christian.gintenreiter/dev/Workspace -name "*<pattern>*" -maxdepth 6
 When you rely on information from a local repo, ensure it is up to date:
 
 ```bash
-cd /Users/christian.gintenreiter/dev/Workspace/<repo>
+cd $SMEC_PRODUCTS_HOME/<repo>
 git status --porcelain=v1
 ```
 

@@ -9,7 +9,7 @@ Use `glab` to fetch information about GitLab repositories without leaving the te
 
 ## Notes
 
-- Prefer **local Workspace** search/checkouts first (`/Users/christian.gintenreiter/dev/Workspace/`).
+- Prefer **local Workspace** search/checkouts first (`$SMEC_PRODUCTS_HOME/`).
 - If a repo exists locally and is clean, you may `git pull --ff-only` to refresh.
 
 ## Examples

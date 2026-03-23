@@ -7,8 +7,13 @@ if [ -f .env ]; then
     set +a
 fi
 
-if [ -z "$GENIE_KEY" ] || [ -z "$ATTL_EMAIL" ] || [ -z "$ATTL_KEY" ]; then
-    echo "Missing required env vars (GENIE_KEY, ATTL_EMAIL, ATTL_KEY). See .env.example"
+missing_env_vars=()
+[ -z "$GENIE_KEY" ] && missing_env_vars+=("GENIE_KEY")
+[ -z "$ATTL_EMAIL" ] && missing_env_vars+=("ATTL_EMAIL")
+[ -z "$ATTL_KEY" ] && missing_env_vars+=("ATTL_KEY")
+
+if [ ${#missing_env_vars[@]} -gt 0 ]; then
+    echo "Missing required env vars (${missing_env_vars[*]}). See .env.example"
     exit 1
 fi
 

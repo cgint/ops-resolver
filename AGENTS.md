@@ -3,7 +3,7 @@
 ### Workspace-first search
 
 - Before using GitLab-wide search (e.g. gitsearch service), **search locally first** under:
-  - `$SMEC_PRODUCTS_HOME/` (main) and any additional directories starting with `$SMEC_PRODUCTS_HOME*` (e.g., `_JAVA8`)
+  - `$SMEC_PRODUCTS_HOME/` (main) and any additional directories starting with `$SMEC_PRODUCTS_HOME*` (e.g., `SMEC_PRODUCTS_HOME_JAVA8`). Use `env|grep SMEC_PRODUCTS_HOME` to list all.
 - Typical local search tools:
   - `rg`, `find`, repo-local `asks.sh` topics if applicable.
 

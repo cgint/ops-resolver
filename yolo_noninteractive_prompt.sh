@@ -17,12 +17,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-if [ -f .env ]; then
-    set -a
-    # shellcheck source=/dev/null
-    source .env
-    set +a
-fi
+bash "$SCRIPT_DIR/ensure_yolo_prereqs.sh" --check-only
 
 usage() {
     echo "Usage: $0 [--] <prompt words...>" >&2

@@ -37,23 +37,6 @@ if [ $# -eq 0 ]; then
 fi
 prompt="$*"
 
-echo "Checking required tools ..."
-missing_required_tools=()
-for tool in copilot gcloud kubectl uv glab rg; do
-    if command -v "$tool" > /dev/null 2>&1; then
-        echo "  OK $tool"
-    else
-        echo "  MISSING $tool"
-        missing_required_tools+=("$tool")
-    fi
-done
-
-if [ ${#missing_required_tools[@]} -gt 0 ]; then
-    echo "Missing required tools: ${missing_required_tools[*]}" >&2
-    echo "Install them (e.g. Homebrew cask copilot-cli, kubernetes-cli, etc.) and retry." >&2
-    exit 1
-fi
-
 echo
 echo "Running copilot --yolo -p ... (cwd: $SCRIPT_DIR)"
 exec copilot --yolo -p "$prompt"

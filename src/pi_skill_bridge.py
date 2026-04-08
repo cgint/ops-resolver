@@ -16,6 +16,10 @@ import sys
 from typing import Any
 
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
+from tool_gcp_error_reporting import ServiceFilter as ErrorReportingServiceFilter
+from tool_gcp_error_reporting import list_events as gcp_error_reporting_list_events
+from tool_gcp_error_reporting import list_group_stats as gcp_error_reporting_list_group_stats
+from tool_gcp_error_reporting import summarize_markdown as gcp_error_reporting_summarize_markdown
 from tool_gitsearch import gitsearch_query_json
 from tool_gitlab_multi_repo_search_glab import gitlab_multi_repo_search_glab_json
 from tool_opsgenie import (
@@ -102,6 +106,54 @@ def _build_parser() -> argparse.ArgumentParser:
     p_logs.add_argument("--start", required=True, help='ISO time, e.g. "2026-01-01T00:00:00Z"')
     p_logs.add_argument("--end", required=True, help='ISO time, e.g. "2026-01-01T01:00:00Z"')
     p_logs.add_argument("--goal", required=True, help="What to look for in the logs")
+
+    # gcp error reporting
+    p_er = sub.add_parser(
+        "gcp-error-reporting",
+        help=(
+            "Fetch Google Cloud Error Reporting groups/events via REST API (authenticated via gcloud access token). "
+            "This matches the Errors UI (Error Reporting), not Cloud Logging."
+        ),
+    )
+    er_sub = p_er.add_subparsers(dest="error_reporting_cmd")
+
+    p_er_groups = er_sub.add_parser("groups", help="List error group stats (projects.groupStats.list)")
+    p_er_groups.add_argument("--project-id", required=True)
+    p_er_groups.add_argument("--period", default="PERIOD_1_DAY")
+    p_er_groups.add_argument("--page-size", type=int, default=20)
+    p_er_groups.add_argument("--page-token")
+    p_er_groups.add_argument("--order", default="COUNT_DESC")
+    p_er_groups.add_argument("--group-id", action="append", default=[], help="Filter to one or more groupIds")
+    p_er_groups.add_argument("--service")
+    p_er_groups.add_argument("--version")
+    p_er_groups.add_argument("--resource-type")
+    p_er_groups.add_argument("--location", help="Optional. e.g. global, us-central1, or '-' wildcard")
+    p_er_groups.add_argument("--timeout-s", type=int, default=30)
+    p_er_groups.add_argument("--format", choices=["json", "markdown"], default="json")
+
+    p_er_events = er_sub.add_parser("events", help="List events for a groupId (projects.events.list)")
+    p_er_events.add_argument("--project-id", required=True)
+    p_er_events.add_argument("--group-id", required=True)
+    p_er_events.add_argument("--period", default="PERIOD_1_DAY")
+    p_er_events.add_argument("--page-size", type=int, default=20)
+    p_er_events.add_argument("--page-token")
+    p_er_events.add_argument("--service")
+    p_er_events.add_argument("--version")
+    p_er_events.add_argument("--resource-type")
+    p_er_events.add_argument("--location", help="Optional. e.g. global, us-central1, or '-' wildcard")
+    p_er_events.add_argument("--timeout-s", type=int, default=30)
+    p_er_events.add_argument("--format", choices=["json"], default="json")
+
+    p_er_summary = er_sub.add_parser("summary", help="Markdown summary: top groups + sample events")
+    p_er_summary.add_argument("--project-id", required=True)
+    p_er_summary.add_argument("--count-period", default="PERIOD_30_DAYS")
+    p_er_summary.add_argument("--events-period", default="PERIOD_1_DAY")
+    p_er_summary.add_argument("--top-n", type=int, default=10)
+    p_er_summary.add_argument("--events-per-group", type=int, default=3)
+    p_er_summary.add_argument("--service")
+    p_er_summary.add_argument("--version")
+    p_er_summary.add_argument("--resource-type")
+    p_er_summary.add_argument("--location", help="Optional. e.g. global, us-central1, or '-' wildcard")
 
     # opsgenie
     p_og = sub.add_parser("opsgenie", help="OpsGenie alert operations")
@@ -241,6 +293,96 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(out)
             return 0
+
+        if args.cmd == "gcp-error-reporting":
+            if args.error_reporting_cmd is None:
+                parser.parse_args(["gcp-error-reporting", "--help"])
+                return 2
+
+            sf = ErrorReportingServiceFilter(
+                service=getattr(args, "service", None),
+                version=getattr(args, "version", None),
+                resource_type=getattr(args, "resource_type", None),
+            )
+            # Avoid sending an empty filter object; keep behavior identical to "no filter".
+            service_filter = sf if any([sf.service, sf.version, sf.resource_type]) else None
+
+            if args.error_reporting_cmd == "groups":
+                out = gcp_error_reporting_list_group_stats(
+                    project_id=str(args.project_id),
+                    period=str(args.period),
+                    page_size=int(args.page_size),
+                    order=str(args.order),
+                    page_token=str(args.page_token) if getattr(args, "page_token", None) else None,
+                    group_ids=[str(x) for x in (args.group_id or [])] or None,
+                    service_filter=service_filter,
+                    location=str(args.location) if getattr(args, "location", None) else None,
+                    timeout_s=int(args.timeout_s),
+                )
+
+                if getattr(args, "format", "json") == "markdown":
+                    # Simple markdown view: show top 20 groups in count-desc order.
+                    # (For richer output use: summary)
+                    stats = out.get("errorGroupStats") or []
+                    # Best-effort sort by count
+                    def _count(x: Any) -> int:
+                        try:
+                            return int((x or {}).get("count") or 0)
+                        except Exception:
+                            return 0
+
+                    stats = sorted([s for s in stats if isinstance(s, dict)], key=_count, reverse=True)
+
+                    lines: list[str] = []
+                    lines.append(f"## Error Reporting groups — `{args.project_id}`")
+                    lines.append(f"period={args.period} order={args.order} pageSize={args.page_size}")
+                    lines.append("")
+                    lines.append("| groupId | status | count | lastSeen | representative (first line) |")
+                    lines.append("|---|---:|---:|---|---|")
+                    for s in stats:
+                        g = s.get("group") or {}
+                        rep = s.get("representative") or {}
+                        gid = g.get("groupId") or "-"
+                        status = g.get("resolutionStatus") or "-"
+                        cnt = s.get("count") or "0"
+                        last = s.get("lastSeenTime") or "-"
+                        msg = str(rep.get("message") or "").split("\n", 1)[0].replace("|", "\\|")
+                        lines.append(f"| `{gid}` | {status} | {cnt} | {last} | {msg[:160]} |")
+                    print("\n".join(lines))
+                    return 0
+
+                print(json.dumps(out, indent=2, sort_keys=True, default=str))
+                return 0
+
+            if args.error_reporting_cmd == "events":
+                out = gcp_error_reporting_list_events(
+                    project_id=str(args.project_id),
+                    group_id=str(args.group_id),
+                    period=str(args.period),
+                    page_size=int(args.page_size),
+                    page_token=str(args.page_token) if getattr(args, "page_token", None) else None,
+                    service_filter=service_filter,
+                    location=str(args.location) if getattr(args, "location", None) else None,
+                    timeout_s=int(args.timeout_s),
+                )
+                print(json.dumps(out, indent=2, sort_keys=True, default=str))
+                return 0
+
+            if args.error_reporting_cmd == "summary":
+                md = gcp_error_reporting_summarize_markdown(
+                    project_id=str(args.project_id),
+                    count_period=str(args.count_period),
+                    events_period=str(args.events_period),
+                    top_n=int(args.top_n),
+                    events_per_group=int(args.events_per_group),
+                    service_filter=service_filter,
+                    location=str(args.location) if getattr(args, "location", None) else None,
+                )
+                print(md)
+                return 0
+
+            print(f"Error: unknown gcp-error-reporting subcommand: {args.error_reporting_cmd}", file=sys.stderr)
+            return 2
 
         if args.cmd == "opsgenie":
             if args.opsgenie_cmd is None:

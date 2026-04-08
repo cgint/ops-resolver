@@ -140,6 +140,60 @@ def test_bridge_opsgenie_list_open_only_pretty(monkeypatch: pytest.MonkeyPatch, 
     assert data[0]["status"] == "open"
 
 
+def test_bridge_routes_to_gcp_error_reporting_groups(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import pi_skill_bridge
+
+    def _fake_list_group_stats(**kwargs: object) -> dict:
+        assert kwargs["project_id"] == "p1"
+        return {
+            "errorGroupStats": [
+                {
+                    "group": {"groupId": "G1", "resolutionStatus": "OPEN"},
+                    "count": "3",
+                    "lastSeenTime": "2026-01-01T00:00:00Z",
+                    "representative": {"message": "boom\nstack"},
+                }
+            ],
+            "timeRangeBegin": "2026-01-01T00:00:00Z",
+        }
+
+    monkeypatch.setattr(pi_skill_bridge, "gcp_error_reporting_list_group_stats", _fake_list_group_stats)
+
+    code = pi_skill_bridge.main(
+        [
+            "gcp-error-reporting",
+            "groups",
+            "--project-id",
+            "p1",
+        ]
+    )
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "errorGroupStats" in out
+    assert "G1" in out
+
+
+def test_bridge_routes_to_gcp_error_reporting_summary(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import pi_skill_bridge
+
+    monkeypatch.setattr(pi_skill_bridge, "gcp_error_reporting_summarize_markdown", lambda **kwargs: "# MD\nG1")
+
+    code = pi_skill_bridge.main(
+        [
+            "gcp-error-reporting",
+            "summary",
+            "--project-id",
+            "p1",
+        ]
+    )
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert out.strip().startswith("# MD")
+    assert "G1" in out
+
+
 def test_bridge_routes_to_gitlab_multi_search(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     import pi_skill_bridge
 

@@ -39,4 +39,5 @@ prompt="$*"
 
 echo
 echo "Running copilot --yolo -p ... (cwd: $SCRIPT_DIR)"
-exec copilot --yolo -p "$prompt"
+exec copilot --model gpt-5.2 --yolo \
+ -p "$prompt"

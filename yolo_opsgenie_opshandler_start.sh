@@ -13,5 +13,5 @@ read -r
 echo
 
 echo "Starting the ops handler ..."
-copilot --model gpt-5.2 --yolo \
+exec copilot --model gpt-5.2 --yolo \
  -i "List open opsgenie alerts. Add important details from the alert. include assignee, state and infos from notes if present."

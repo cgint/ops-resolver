@@ -179,7 +179,7 @@ def _first_line(s: str | None) -> str:
     return s.split("\n", 1)[0].strip()
 
 
-def summarize_markdown(
+def summarize_markdown_with_raw(
     *,
     project_id: str,
     count_period: str = "PERIOD_30_DAYS",
@@ -188,10 +188,18 @@ def summarize_markdown(
     events_per_group: int = 3,
     service_filter: ServiceFilter | None = None,
     location: str | None = None,
-) -> str:
-    """Create a console-friendly markdown summary.
+) -> tuple[str, dict[str, Any]]:
+    """Create a console-friendly markdown summary and return raw API responses.
 
-    This is meant to look similar to the Error Reporting UI: top groups + sample events.
+    Returns:
+      (markdown, raw_bundle)
+
+    raw_bundle contains the raw REST responses that back the rendered summary:
+      - group_stats: response from projects.groupStats.list
+      - events_by_group: mapping groupId -> response from projects.events.list
+
+    This allows callers (e.g. pi_skill_bridge) to persist raw payloads to disk by default,
+    without requiring the operator/agent to bypass the bridge.
     """
 
     resp = list_group_stats(
@@ -247,6 +255,8 @@ def summarize_markdown(
     lines.append("")
     lines.append(f"### Sample events (top {len(stats)} groups)")
 
+    events_by_group: dict[str, Any] = {}
+
     for s in stats:
         g = s.get("group") or {}
         gid = g.get("groupId")
@@ -257,14 +267,17 @@ def summarize_markdown(
         lines.append("")
         lines.append(f"#### `{gid}` — {_first_line(rep.get('message'))[:220]}")
 
-        ev = list_events(
+        ev_resp = list_events(
             project_id=project_id,
             group_id=str(gid),
             period=events_period,
             page_size=int(events_per_group),
             service_filter=service_filter,
             location=location,
-        ).get("errorEvents") or []
+        )
+        events_by_group[str(gid)] = ev_resp
+
+        ev = ev_resp.get("errorEvents") or []
 
         if not ev:
             lines.append(f"(no events returned for `{events_period}`)")
@@ -281,4 +294,42 @@ def summarize_markdown(
             lines.append(f"- {et} service={svc} resourceType={rt} :: {msg[:220]}")
 
     lines.append("")
-    return "\n".join(lines)
+
+    raw_bundle: dict[str, Any] = {
+        "project_id": project_id,
+        "count_period": count_period,
+        "events_period": events_period,
+        "top_n": int(top_n),
+        "events_per_group": int(events_per_group),
+        "group_stats": resp,
+        "events_by_group": events_by_group,
+    }
+
+    return "\n".join(lines), raw_bundle
+
+
+def summarize_markdown(
+    *,
+    project_id: str,
+    count_period: str = "PERIOD_30_DAYS",
+    events_period: str = "PERIOD_1_DAY",
+    top_n: int = 10,
+    events_per_group: int = 3,
+    service_filter: ServiceFilter | None = None,
+    location: str | None = None,
+) -> str:
+    """Create a console-friendly markdown summary.
+
+    This is meant to look similar to the Error Reporting UI: top groups + sample events.
+    """
+
+    md, _raw = summarize_markdown_with_raw(
+        project_id=project_id,
+        count_period=count_period,
+        events_period=events_period,
+        top_n=top_n,
+        events_per_group=events_per_group,
+        service_filter=service_filter,
+        location=location,
+    )
+    return md

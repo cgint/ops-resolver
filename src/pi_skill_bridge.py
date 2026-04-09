@@ -12,7 +12,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from tool_gcloud_log_agent_filter import gcloud_logging_read_command
@@ -20,6 +24,7 @@ from tool_gcp_error_reporting import ServiceFilter as ErrorReportingServiceFilte
 from tool_gcp_error_reporting import list_events as gcp_error_reporting_list_events
 from tool_gcp_error_reporting import list_group_stats as gcp_error_reporting_list_group_stats
 from tool_gcp_error_reporting import summarize_markdown as gcp_error_reporting_summarize_markdown
+from tool_gcp_error_reporting import summarize_markdown_with_raw as gcp_error_reporting_summarize_markdown_with_raw
 from tool_gitsearch import gitsearch_query_json
 from tool_gitlab_multi_repo_search_glab import gitlab_multi_repo_search_glab_json
 from tool_opsgenie import (
@@ -29,6 +34,92 @@ from tool_opsgenie import (
     opsgenie_update_alert_tool,
 )
 from tool_shell import kubectl_shell
+
+
+_BUNDLE_BASE_DIRNAME = "pi-skill-bridge"
+
+
+def _safe_slug(s: str) -> str:
+    return "".join(ch if (ch.isalnum() or ch in "-_.") else "-" for ch in (s or "")).strip("-") or "cmd"
+
+
+def _bundle_base_dir() -> Path:
+    return Path(tempfile.gettempdir()) / _BUNDLE_BASE_DIRNAME
+
+
+def _make_bundle_dir(*, cmd_label: str) -> Path:
+    base = _bundle_base_dir()
+    base.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    prefix = f"{ts}-{_safe_slug(cmd_label)}-"
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=str(base)))
+
+
+def _write_text_0600(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except Exception:
+        # Best-effort (e.g. Windows / some FS semantics). Not critical.
+        pass
+
+
+def _json_dumps(obj: Any) -> str:
+    return json.dumps(obj, indent=2, sort_keys=True, default=str)
+
+
+def _maybe_json_loads(text: str) -> Any | None:
+    try:
+        return json.loads(text)
+    except Exception:
+        return None
+
+
+def _save_raw_bundle_best_effort(
+    *,
+    cmd_label: str,
+    argv_list: list[str],
+    stdout_text: str,
+    stdout_suffix: str,
+    raw_obj: Any | None,
+) -> None:
+    """Persist the command output + raw API payload to a temp bundle directory.
+
+    Default-on behavior: intended to keep stdout stable (JSON/markdown), while still giving the
+    agent/operator a reliable path to inspect the full raw payload without bypassing the bridge.
+
+    - Writes to $TMPDIR/pi-skill-bridge/...
+    - Emits the bundle path on stderr as: `pi-skill-bridge: raw_bundle=...`
+    """
+
+    try:
+        bundle_dir = _make_bundle_dir(cmd_label=cmd_label)
+
+        stdout_name = f"stdout.{stdout_suffix.lstrip('.')}"
+        _write_text_0600(bundle_dir / stdout_name, stdout_text)
+
+        raw = raw_obj
+        if raw is None and stdout_suffix.lstrip(".") == "json":
+            raw = _maybe_json_loads(stdout_text)
+
+        if raw is not None:
+            _write_text_0600(bundle_dir / "raw.json", _json_dumps(raw))
+
+        meta = {
+            "ts": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "cwd": os.getcwd(),
+            "cmd_label": cmd_label,
+            "argv": argv_list,
+            "stdout_file": stdout_name,
+            "has_raw": raw is not None,
+        }
+        _write_text_0600(bundle_dir / "meta.json", _json_dumps(meta))
+
+        print(f"pi-skill-bridge: raw_bundle={bundle_dir}", file=sys.stderr)
+
+    except Exception as exc:  # noqa: BLE001
+        # Never fail the command due to debug persistence.
+        print(f"pi-skill-bridge: warning: failed to persist raw bundle: {exc}", file=sys.stderr)
 
 
 def _normalize_opsgenie_alert(alert: dict[str, Any]) -> dict[str, Any]:
@@ -259,6 +350,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
+    argv_list = list(argv) if argv is not None else sys.argv[1:]
 
     try:
         args = parser.parse_args(argv)
@@ -280,6 +372,13 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             command = " ".join(parts).strip()
             out = kubectl_shell(command)
+            _save_raw_bundle_best_effort(
+                cmd_label="k8s",
+                argv_list=argv_list,
+                stdout_text=str(out),
+                stdout_suffix="txt",
+                raw_obj=None,
+            )
             print(out)
             return 0
 
@@ -290,6 +389,13 @@ def main(argv: list[str] | None = None) -> int:
                 start_time=args.start,
                 end_time=args.end,
                 ai_analyse_for_goal=args.goal,
+            )
+            _save_raw_bundle_best_effort(
+                cmd_label="gcp-logs",
+                argv_list=argv_list,
+                stdout_text=str(out),
+                stdout_suffix="md",
+                raw_obj=None,
             )
             print(out)
             return 0
@@ -348,10 +454,26 @@ def main(argv: list[str] | None = None) -> int:
                         last = s.get("lastSeenTime") or "-"
                         msg = str(rep.get("message") or "").split("\n", 1)[0].replace("|", "\\|")
                         lines.append(f"| `{gid}` | {status} | {cnt} | {last} | {msg[:160]} |")
-                    print("\n".join(lines))
+                    md = "\n".join(lines)
+                    _save_raw_bundle_best_effort(
+                        cmd_label="gcp-error-reporting-groups",
+                        argv_list=argv_list,
+                        stdout_text=md,
+                        stdout_suffix="md",
+                        raw_obj=out,
+                    )
+                    print(md)
                     return 0
 
-                print(json.dumps(out, indent=2, sort_keys=True, default=str))
+                stdout_text = json.dumps(out, indent=2, sort_keys=True, default=str)
+                _save_raw_bundle_best_effort(
+                    cmd_label="gcp-error-reporting-groups",
+                    argv_list=argv_list,
+                    stdout_text=stdout_text,
+                    stdout_suffix="json",
+                    raw_obj=out,
+                )
+                print(stdout_text)
                 return 0
 
             if args.error_reporting_cmd == "events":
@@ -365,11 +487,19 @@ def main(argv: list[str] | None = None) -> int:
                     location=str(args.location) if getattr(args, "location", None) else None,
                     timeout_s=int(args.timeout_s),
                 )
-                print(json.dumps(out, indent=2, sort_keys=True, default=str))
+                stdout_text = json.dumps(out, indent=2, sort_keys=True, default=str)
+                _save_raw_bundle_best_effort(
+                    cmd_label="gcp-error-reporting-events",
+                    argv_list=argv_list,
+                    stdout_text=stdout_text,
+                    stdout_suffix="json",
+                    raw_obj=out,
+                )
+                print(stdout_text)
                 return 0
 
             if args.error_reporting_cmd == "summary":
-                md = gcp_error_reporting_summarize_markdown(
+                md, raw = gcp_error_reporting_summarize_markdown_with_raw(
                     project_id=str(args.project_id),
                     count_period=str(args.count_period),
                     events_period=str(args.events_period),
@@ -377,6 +507,13 @@ def main(argv: list[str] | None = None) -> int:
                     events_per_group=int(args.events_per_group),
                     service_filter=service_filter,
                     location=str(args.location) if getattr(args, "location", None) else None,
+                )
+                _save_raw_bundle_best_effort(
+                    cmd_label="gcp-error-reporting-summary",
+                    argv_list=argv_list,
+                    stdout_text=md,
+                    stdout_suffix="md",
+                    raw_obj=raw,
                 )
                 print(md)
                 return 0
@@ -393,29 +530,76 @@ def main(argv: list[str] | None = None) -> int:
             if args.opsgenie_cmd == "list":
                 if not getattr(args, "open_only", False) and not getattr(args, "pretty", False):
                     out = opsgenie_fetch_alerts_tool(max_alerts=int(args.max_alerts))
+                    raw = _maybe_json_loads(out)
+                    stdout_suffix = "json" if raw is not None else "txt"
+                    _save_raw_bundle_best_effort(
+                        cmd_label="opsgenie-list",
+                        argv_list=argv_list,
+                        stdout_text=str(out),
+                        stdout_suffix=stdout_suffix,
+                        raw_obj=raw,
+                    )
                     print(out)
                     return 0
 
                 try:
-                    alerts = opsgenie_list_alerts(
-                        max_alerts=int(args.max_alerts),
-                        open_only=bool(getattr(args, "open_only", False)),
-                        pretty=bool(getattr(args, "pretty", False)),
-                    )
+                    raw_alerts = opsgenie_fetch_alerts(max_alerts=int(args.max_alerts))
+
+                    alerts: list[dict[str, Any]] = raw_alerts
+
+                    if bool(getattr(args, "open_only", False)):
+                        alerts = [a for a in alerts if str(a.get("status", "")).lower() == "open"]
+
+                    if bool(getattr(args, "pretty", False)):
+                        alerts = [_normalize_opsgenie_alert(a) for a in alerts]
+
                 except Exception as exc:
                     print(f"Error: {exc}", file=sys.stderr)
+                    _save_raw_bundle_best_effort(
+                        cmd_label="opsgenie-list",
+                        argv_list=argv_list,
+                        stdout_text="",
+                        stdout_suffix="txt",
+                        raw_obj={"error": str(exc)},
+                    )
                     return 1
 
-                print(json.dumps(alerts, indent=2, sort_keys=True, default=str))
+                stdout_text = json.dumps(alerts, indent=2, sort_keys=True, default=str)
+                _save_raw_bundle_best_effort(
+                    cmd_label="opsgenie-list",
+                    argv_list=argv_list,
+                    stdout_text=stdout_text,
+                    stdout_suffix="json",
+                    raw_obj=raw_alerts,
+                )
+                print(stdout_text)
                 return 0
 
             if args.opsgenie_cmd == "get":
                 out = opsgenie_fetch_single_alert_tool(alert_id=str(args.alert_id))
+                raw = _maybe_json_loads(out)
+                stdout_suffix = "json" if raw is not None else "txt"
+                _save_raw_bundle_best_effort(
+                    cmd_label="opsgenie-get",
+                    argv_list=argv_list,
+                    stdout_text=str(out),
+                    stdout_suffix=stdout_suffix,
+                    raw_obj=raw,
+                )
                 print(out)
                 return 0
 
             if args.opsgenie_cmd == "note":
                 out = opsgenie_update_alert_tool(alert_id=str(args.alert_id), note=str(args.note))
+                raw = _maybe_json_loads(out)
+                stdout_suffix = "json" if raw is not None else "txt"
+                _save_raw_bundle_best_effort(
+                    cmd_label="opsgenie-note",
+                    argv_list=argv_list,
+                    stdout_text=str(out),
+                    stdout_suffix=stdout_suffix,
+                    raw_obj=raw,
+                )
                 print(out)
                 return 0
 
@@ -430,6 +614,15 @@ def main(argv: list[str] | None = None) -> int:
                 max_bytes=int(args.max_bytes),
                 min_interval_s=int(args.min_interval_s),
                 insecure_tls=bool(args.insecure_tls),
+            )
+            raw = _maybe_json_loads(out)
+            stdout_suffix = "json" if raw is not None else "txt"
+            _save_raw_bundle_best_effort(
+                cmd_label="gitsearch",
+                argv_list=argv_list,
+                stdout_text=str(out),
+                stdout_suffix=stdout_suffix,
+                raw_obj=raw,
             )
             print(out)
             return 0
@@ -450,6 +643,15 @@ def main(argv: list[str] | None = None) -> int:
                 include_subgroups=bool(args.include_subgroups),
                 include_archived=bool(args.include_archived),
             )
+            raw = _maybe_json_loads(out)
+            stdout_suffix = "json" if raw is not None else "txt"
+            _save_raw_bundle_best_effort(
+                cmd_label="gitlab-multi-search",
+                argv_list=argv_list,
+                stdout_text=str(out),
+                stdout_suffix=stdout_suffix,
+                raw_obj=raw,
+            )
             print(out)
             return 0
 
@@ -458,6 +660,20 @@ def main(argv: list[str] | None = None) -> int:
 
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        cmd_label = "error"
+        try:
+            cmd = getattr(args, "cmd", None)
+            if cmd:
+                cmd_label = f"error-{cmd}"
+        except Exception:
+            pass
+        _save_raw_bundle_best_effort(
+            cmd_label=cmd_label,
+            argv_list=argv_list,
+            stdout_text="",
+            stdout_suffix="txt",
+            raw_obj={"error": str(exc)},
+        )
         return 1
 
 

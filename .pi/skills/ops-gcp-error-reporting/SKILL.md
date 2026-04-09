@@ -38,6 +38,17 @@ uv run python src/pi_skill_bridge.py gcp-error-reporting --help
 
 This is the intended access path for the skill (it wraps `src/tool_gcp_error_reporting.py` and authenticates via `gcloud auth print-access-token`).
 
+### Raw payload persistence (default)
+
+Every invocation of the bridge CLI automatically writes a temp "raw bundle" directory and prints its location on **stderr**:
+
+- `pi-skill-bridge: raw_bundle=/tmp/pi-skill-bridge/...`
+
+The bundle typically contains:
+- `stdout.json` / `stdout.md` (exact CLI output)
+- `raw.json` (raw REST API responses; for `summary` this includes groupStats + events-by-group)
+- `meta.json` (argv, timestamp, cwd)
+
 ### Optional: use from Python (repo-internal)
 
 If you need a Python-native call *inside this repo*, add `src/` to `sys.path` and import the tool module directly:

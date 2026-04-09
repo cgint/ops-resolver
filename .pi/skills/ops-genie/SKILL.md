@@ -11,6 +11,19 @@ This skill exposes ops-resolver's OpsGenie tools via a CLI bridge.
 
 - Set `GENIE_KEY` in your environment (OpsGenie API key). If missing, the tool prints a clear error.
 
+## Raw payload persistence (default)
+
+Every invocation of the bridge CLI (`uv run python src/pi_skill_bridge.py ...`) automatically writes a temp "raw bundle" directory and prints its location on **stderr**:
+
+- `pi-skill-bridge: raw_bundle=/tmp/pi-skill-bridge/...`
+
+The bundle typically contains:
+- `stdout.json` (exact CLI output)
+- `raw.json` (raw API payload, best-effort)
+- `meta.json` (argv, timestamp, cwd)
+
+This is intentional so the agent can always inspect *all* fields without bypassing the bridge.
+
 ## Usage
 
 ### List alerts (recommended: normalized + open-only)

@@ -5,3 +5,5 @@ tiktoken_cache/
 
 capability_id_*
 pi-session*
+
+graphify-out/

@@ -24,13 +24,45 @@ This skill calls those endpoints using an OAuth token from:
 
 - `gcloud auth print-access-token`
 
-## Setup
+## Setup / Access (important)
 
-Run from the **repo root**. Use `uv` so the correct environment is used:
+Run from the **repo root**.
+
+### Primary entry point: bridge CLI
+
+Use `uv` so the correct environment/deps are used:
 
 ```bash
-uv run python src/pi_skill_bridge.py --help
+uv run python src/pi_skill_bridge.py gcp-error-reporting --help
 ```
+
+This is the intended access path for the skill (it wraps `src/tool_gcp_error_reporting.py` and authenticates via `gcloud auth print-access-token`).
+
+### Optional: use from Python (repo-internal)
+
+If you need a Python-native call *inside this repo*, add `src/` to `sys.path` and import the tool module directly:
+
+```python
+import sys
+sys.path.insert(0, "src")
+
+from tool_gcp_error_reporting import list_group_stats, list_events, summarize_markdown
+```
+
+## Time range periods (common pitfall)
+
+The Error Reporting API uses `QueryTimeRange.Period` enums.
+
+- ✅ **Last 7 days**: use **`PERIOD_1_WEEK`**
+- ❌ **Do not use** `PERIOD_7_DAYS` (it is not a valid enum and will return HTTP 400)
+
+Common valid values are:
+
+- `PERIOD_1_HOUR`
+- `PERIOD_6_HOURS`
+- `PERIOD_1_DAY`
+- `PERIOD_1_WEEK`
+- `PERIOD_30_DAYS`
 
 ## Usage
 

@@ -47,7 +47,7 @@ Passing only the UUID prefix (e.g. `b9763b8b-5d87-4144-9c2a-f4f7ac03da17`) may r
 
 ### Add an analysis note (and tag as analysed)
 
-Make the root-cause analysis short and concise so that a human has all neccessary information and citations to understand the analysis result without needing to ask follow-up questions.
+Make the root-cause analysis short and concise so that a human has all necessary information and citations to understand the analysis result without needing to ask follow-up questions.
 
 ```bash
 uv run python src/pi_skill_bridge.py opsgenie note \
@@ -62,16 +62,25 @@ uv run python src/pi_skill_bridge.py opsgenie note \
   the `<alert_id>` segment is usually the correct value to pass to `--alert-id`.
 - The update command tags alerts with the repository's configured analysed-tag and stores the note as an alert detail.
 
-## Using from Python (preferred)
+## Using from Python (repo-internal)
 
-Do **not** shell out and parse JSON in Python.
+If you are writing Python code **inside this repo**, prefer calling the helper function directly (no subprocess + no JSON parsing).
 
-Use the importable helper:
+Important: `pi_skill_bridge.py` lives under `src/`, so you must add `src/` to the import path (otherwise you’ll get `ModuleNotFoundError: No module named 'pi_skill_bridge'`).
 
 ```python
+import sys
+sys.path.insert(0, "src")
+
 from pi_skill_bridge import opsgenie_list_alerts
 
 alerts = opsgenie_list_alerts(max_alerts=10, open_only=True, pretty=True)
+```
+
+Alternative (shell):
+
+```bash
+PYTHONPATH=src uv run python -c 'from pi_skill_bridge import opsgenie_list_alerts; print(opsgenie_list_alerts(max_alerts=3, open_only=True, pretty=True))'
 ```
 
 ## Using from CLI tools
@@ -99,8 +108,10 @@ uv run python src/pi_skill_bridge.py opsgenie list --max-alerts 50 --open-only -
 | `analysis_note` | Extracted from `details.analysis_note` / `details.analysis` when present |
 | `details` | Dict of key/value metadata (raw), included for completeness |
 | `notes` | List of `{note: str, ...}` objects added by humans or the agent |
-| `created_at_string` | ISO 8601 timestamp (human-readable, already formatted) |
-| `last_occurred_at_string` | ISO 8601 timestamp of most recent occurrence |
+| `created_at_string` | ISO 8601 timestamp (may be `null` depending on upstream API response) |
+| `created_at` | Numeric epoch timestamp (often ms since epoch) |
+| `last_occurred_at_string` | ISO 8601 timestamp of most recent occurrence (may be `null`) |
+| `last_occurred_at` | Numeric epoch timestamp (often ms since epoch) |
 
 ## Learnings
 

@@ -177,7 +177,11 @@ def test_bridge_routes_to_gcp_error_reporting_groups(monkeypatch: pytest.MonkeyP
 def test_bridge_routes_to_gcp_error_reporting_summary(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     import pi_skill_bridge
 
-    monkeypatch.setattr(pi_skill_bridge, "gcp_error_reporting_summarize_markdown", lambda **kwargs: "# MD\nG1")
+    monkeypatch.setattr(
+        pi_skill_bridge,
+        "gcp_error_reporting_summarize_markdown_with_raw",
+        lambda **kwargs: ("# MD\nG1", {"ok": True}),
+    )
 
     code = pi_skill_bridge.main(
         [

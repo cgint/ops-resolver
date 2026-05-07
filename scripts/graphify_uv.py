@@ -719,7 +719,6 @@ def main() -> int:
         files_txt.write_text("\n".join(selected) + ("\n" if selected else ""))
 
         answer_md = sub_dir / "answer.md"
-        codegiant_ran = False
         codegiant_cmd: list[str] | None = None
 
         if not args.no_llm:
@@ -735,7 +734,6 @@ def main() -> int:
                 print("Running:", " ".join(codegiant_cmd))
                 # Stream output to the console for transparency
                 subprocess.run(codegiant_cmd, check=True)
-                codegiant_ran = True
 
         has_answer = answer_md.exists()
         if has_answer:

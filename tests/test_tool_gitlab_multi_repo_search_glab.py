@@ -12,7 +12,7 @@ def test_gitlab_multi_repo_search_glab_discovers_groups_dedupes_projects_and_agg
 ) -> None:
     seen_endpoints: list[str] = []
 
-    def _fake_glab_api_json(endpoint: str, *, paginate: bool, timeout_s: int):
+    def _fake_glab_api_json(endpoint: str, *, paginate: bool, timeout_s: int) -> list[dict]:
         del paginate, timeout_s
         seen_endpoints.append(endpoint)
         if endpoint == "groups?archived=false&per_page=100":
@@ -28,7 +28,7 @@ def test_gitlab_multi_repo_search_glab_discovers_groups_dedupes_projects_and_agg
             ]
         raise AssertionError(f"unexpected endpoint: {endpoint}")
 
-    def _fake_search_projects(project_list, **kwargs):
+    def _fake_search_projects(project_list, **kwargs) -> tuple[list[mod.SearchHit], list, set[int]]:
         assert kwargs["query"] == "hello"
         assert len(project_list) == 2
         return (

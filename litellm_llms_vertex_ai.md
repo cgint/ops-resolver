@@ -1,5 +1,7 @@
 # Directory Structure
-_Includes files where the actual content might be omitted. This way the LLM can still use the file structure to understand the project._
+
+_~~Includes files where the actual csada**asdsadasdas**ontent might be omitted. This way the LLM can still use the file structure to understand the project.~~_
+
 ```
 .
 └── llms
@@ -62,6 +64,7 @@ _Includes files where the actual content might be omitted. This way the LLM can 
 # File Contents
 
 ## File: `llms/vertex_ai/batches/handler.py`
+
 ```
 import json
 from typing import Any, Coroutine, Dict, Optional, Union
@@ -281,6 +284,7 @@ class VertexAIBatchPrediction(VertexLLM):
 ```
 
 ## File: `llms/vertex_ai/batches/Readme.md`
+
 ```
 # Vertex AI Batch Prediction Jobs
 
@@ -291,6 +295,7 @@ Vertex Docs: https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/ba
 ```
 
 ## File: `llms/vertex_ai/batches/transformation.py`
+
 ```
 import uuid
 from typing import Dict
@@ -488,6 +493,7 @@ class VertexAIBatchTransformation:
 ```
 
 ## File: `llms/vertex_ai/common_utils.py`
+
 ```
 import re
 from typing import Any, Dict, List, Literal, Optional, Set, Tuple, Union, get_type_hints
@@ -1016,6 +1022,7 @@ def is_global_only_vertex_model(model: str) -> bool:
 ```
 
 ## File: `llms/vertex_ai/context_caching/transformation.py`
+
 ```
 """
 Transformation logic for context caching. 
@@ -1070,37 +1077,37 @@ def get_first_continuous_block_idx(
 def extract_ttl_from_cached_messages(messages: List[AllMessageValues]) -> Optional[str]:
     """
     Extract TTL from cached messages. Returns the first valid TTL found.
-    
+  
     Args:
         messages: List of messages to extract TTL from
-        
+      
     Returns:
         Optional[str]: TTL string in format "3600s" or None if not found/invalid
     """
     for message in messages:
         if not is_cached_message(message):
             continue
-            
+          
         content = message.get("content")
         if not content or isinstance(content, str):
             continue
-            
+          
         for content_item in content:
             # Type check to ensure content_item is a dictionary before calling .get()
             if not isinstance(content_item, dict):
                 continue
-                
+              
             cache_control = content_item.get("cache_control")
             if not cache_control or not isinstance(cache_control, dict):
                 continue
-                
+              
             if cache_control.get("type") != "ephemeral":
                 continue
-                
+              
             ttl = cache_control.get("ttl")
             if ttl and _is_valid_ttl_format(ttl):
                 return str(ttl)
-    
+  
     return None
 
 
@@ -1108,23 +1115,23 @@ def _is_valid_ttl_format(ttl: str) -> bool:
     """
     Validate TTL format. Should be a string ending with 's' for seconds.
     Examples: "3600s", "7200s", "1.5s"
-    
+  
     Args:
         ttl: TTL string to validate
-        
+      
     Returns:
         bool: True if valid format, False otherwise
     """
     if not isinstance(ttl, str):
         return False
-    
+  
     # TTL should end with 's' and contain a valid number before it
     pattern = r'^([0-9]*\.?[0-9]+)s$'
     match = re.match(pattern, ttl)
-    
+  
     if not match:
         return False
-    
+  
     try:
         # Ensure the numeric part is valid and positive
         numeric_part = float(match.group(1))
@@ -1178,7 +1185,7 @@ def transform_openai_messages_to_gemini_context_caching(
 ) -> CachedContentRequestBody:
     # Extract TTL from cached messages BEFORE system message transformation
     ttl = extract_ttl_from_cached_messages(messages)
-    
+  
     supports_system_message = get_supports_system_message(
         model=model, custom_llm_provider="gemini"
     )
@@ -1188,17 +1195,17 @@ def transform_openai_messages_to_gemini_context_caching(
     )
 
     transformed_messages = _gemini_convert_messages_with_history(messages=new_messages)
-    
+  
     data = CachedContentRequestBody(
         contents=transformed_messages,
         model="models/{}".format(model),
         displayName=cache_key,
     )
-    
+  
     # Add TTL if present and valid
     if ttl:
         data["ttl"] = ttl
-    
+  
     if transformed_system_messages is not None:
         data["system_instruction"] = transformed_system_messages
 
@@ -1206,6 +1213,7 @@ def transform_openai_messages_to_gemini_context_caching(
 ```
 
 ## File: `llms/vertex_ai/context_caching/vertex_ai_context_caching.py`
+
 ```
 from typing import List, Literal, Optional, Tuple, Union
 
@@ -1649,6 +1657,7 @@ class ContextCachingEndpoints(VertexBase):
 ```
 
 ## File: `llms/vertex_ai/cost_calculator.py`
+
 ```
 # What is this?
 ## Cost calculation for Google AI Studio / Vertex AI models
@@ -1921,6 +1930,7 @@ def cost_per_token(
 ```
 
 ## File: `llms/vertex_ai/files/handler.py`
+
 ```
 import asyncio
 from typing import Any, Coroutine, Optional, Union
@@ -2032,6 +2042,7 @@ class VertexAIFilesHandler(GCSBucketBase):
 ```
 
 ## File: `llms/vertex_ai/files/transformation.py`
+
 ```
 import json
 import os
@@ -2517,6 +2528,7 @@ class VertexAIJsonlFilesTransformation(VertexGeminiConfig):
 ```
 
 ## File: `llms/vertex_ai/fine_tuning/handler.py`
+
 ```
 import json
 import traceback
@@ -2889,6 +2901,7 @@ class VertexFineTuningAPI(VertexLLM):
 ```
 
 ## File: `llms/vertex_ai/gemini_embeddings/batch_embed_content_handler.py`
+
 ```
 """
 Google AI Studio /batchEmbedContents Embeddings Endpoint
@@ -3074,6 +3087,7 @@ class GoogleBatchEmbeddings(VertexLLM):
 ```
 
 ## File: `llms/vertex_ai/gemini_embeddings/batch_embed_content_transformation.py`
+
 ```
 """
 Transformation logic from OpenAI /v1/embeddings format to Google AI Studio /batchEmbedContents format. 
@@ -3151,6 +3165,7 @@ def process_response(
 ```
 
 ## File: `llms/vertex_ai/gemini/cost_calculator.py`
+
 ```
 """
 Cost calculator for Vertex AI Gemini.
@@ -3200,6 +3215,7 @@ def cost_per_web_search_request(usage: "Usage", model_info: "ModelInfo") -> floa
 ```
 
 ## File: `llms/vertex_ai/gemini/transformation.py`
+
 ```
 """
 Transformation logic from OpenAI format to Gemini format.
@@ -3719,6 +3735,7 @@ def _transform_system_message(
 ```
 
 ## File: `llms/vertex_ai/gemini/vertex_and_google_ai_studio_gemini.py`
+
 ```
 # What is this?
 ## httpx client for vertex ai calls
@@ -5806,6 +5823,7 @@ class ModelResponseIterator:
 ```
 
 ## File: `llms/vertex_ai/google_genai/transformation.py`
+
 ```
 """
 Transformation for Calling Google models in their native format.
@@ -5826,13 +5844,13 @@ class VertexAIGoogleGenAIConfig(GoogleGenAIConfig):
 
 ## File: `llms/vertex_ai/image_generation/cost_calculator.py`
 ```
+
 """
 Vertex AI Image Generation Cost Calculator
 """
 
 import litellm
 from litellm.types.utils import ImageResponse
-
 
 def cost_calculator(
     model: str,
@@ -5851,10 +5869,12 @@ def cost_calculator(
     if image_response.data:
         num_images = len(image_response.data)
     return output_cost_per_image * num_images
+
 ```
 
 ## File: `llms/vertex_ai/image_generation/image_generation_handler.py`
 ```
+
 import json
 from typing import Any, Dict, List, Optional
 
@@ -5871,7 +5891,6 @@ from litellm.llms.vertex_ai.gemini.vertex_and_google_ai_studio_gemini import Ver
 from litellm.types.llms.vertex_ai import VERTEX_CREDENTIALS_TYPES
 from litellm.types.utils import ImageResponse
 
-
 class VertexImageGeneration(VertexLLM):
     def process_image_generation_response(
         self,
@@ -5886,15 +5905,15 @@ class VertexImageGeneration(VertexLLM):
                 model=model,
             )
 
-        predictions = json_response["predictions"]
+    predictions = json_response["predictions"]
         response_data: List[Image] = []
 
-        for prediction in predictions:
+    for prediction in predictions:
             bytes_base64_encoded = prediction["bytesBase64Encoded"]
             image_object = Image(b64_json=bytes_base64_encoded)
             response_data.append(image_object)
 
-        model_response.data = response_data
+    model_response.data = response_data
         return model_response
 
     def transform_optional_params(self, optional_params: Optional[dict]) -> dict:
@@ -5907,12 +5926,12 @@ class VertexImageGeneration(VertexLLM):
                 "sampleCount": 1,
             }
 
-        def snake_to_camel(snake_str: str) -> str:
+    def snake_to_camel(snake_str: str) -> str:
             """Convert snake_case to camelCase"""
             components = snake_str.split("_")
             return components[0] + "".join(word.capitalize() for word in components[1:])
 
-        transformed_params = {}
+    transformed_params = {}
         for key, value in optional_params.items():
             if "_" in key:
                 camel_case_key = snake_to_camel(key)
@@ -5920,7 +5939,7 @@ class VertexImageGeneration(VertexLLM):
             else:
                 transformed_params[key] = value
 
-        return transformed_params
+    return transformed_params
 
     def image_generation(
         self,
@@ -5953,7 +5972,7 @@ class VertexImageGeneration(VertexLLM):
                 model_response=model_response,
             )
 
-        if client is None:
+    if client is None:
             _params = {}
             if timeout is not None:
                 if isinstance(timeout, float) or isinstance(timeout, int):
@@ -5962,13 +5981,13 @@ class VertexImageGeneration(VertexLLM):
             else:
                 _params["timeout"] = httpx.Timeout(timeout=600.0, connect=5.0)
 
-            sync_handler: HTTPHandler = HTTPHandler(**_params)  # type: ignore
+    sync_handler: HTTPHandler = HTTPHandler(**_params)  # type: ignore
         else:
             sync_handler = client  # type: ignore
 
-        # url = f"https://{vertex_location}-aiplatform.googleapis.com/v1/projects/{vertex_project}/locations/{vertex_location}/publishers/google/models/{model}:predict"
+    # url = f"https://{vertex_location}-aiplatform.googleapis.com/v1/projects/{vertex_project}/locations/{vertex_location}/publishers/google/models/{model}:predict"
 
-        auth_header: Optional[str] = None
+    auth_header: Optional[str] = None
         auth_header, _ = self._ensure_access_token(
             credentials=vertex_credentials,
             project_id=vertex_project,
@@ -5991,17 +6010,17 @@ class VertexImageGeneration(VertexLLM):
             "sampleCount": 1
         }  # default optional params
 
-        # Transform optional params to camelCase format
+    # Transform optional params to camelCase format
         optional_params = self.transform_optional_params(optional_params)
 
-        request_data = {
+    request_data = {
             "instances": [{"prompt": prompt}],
             "parameters": optional_params,
         }
 
-        headers = self.set_headers(auth_header=auth_header, extra_headers=extra_headers)
+    headers = self.set_headers(auth_header=auth_header, extra_headers=extra_headers)
 
-        logging_obj.pre_call(
+    logging_obj.pre_call(
             input=prompt,
             api_key="",
             additional_args={
@@ -6011,16 +6030,16 @@ class VertexImageGeneration(VertexLLM):
             },
         )
 
-        response = sync_handler.post(
+    response = sync_handler.post(
             url=api_base,
             headers=headers,
             data=json.dumps(request_data),
         )
 
-        if response.status_code != 200:
+    if response.status_code != 200:
             raise Exception(f"Error: {response.status_code} {response.text}")
 
-        json_response = response.json()
+    json_response = response.json()
         return self.process_image_generation_response(
             json_response, model_response, model
         )
@@ -6050,22 +6069,22 @@ class VertexImageGeneration(VertexLLM):
             else:
                 _params["timeout"] = httpx.Timeout(timeout=600.0, connect=5.0)
 
-            self.async_handler = get_async_httpx_client(
+    self.async_handler = get_async_httpx_client(
                 llm_provider=litellm.LlmProviders.VERTEX_AI,
                 params={"timeout": timeout},
             )
         else:
             self.async_handler = client  # type: ignore
 
-        # make POST request to
+    # make POST request to
         # https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT_ID/locations/us-central1/publishers/google/models/imagegeneration:predict
 
-        """
+    """
         Docs link: https://console.cloud.google.com/vertex-ai/publishers/google/model-garden/imagegeneration?project=adroit-crow-413218
-        curl -X POST \
-        -H "Authorization: Bearer $(gcloud auth print-access-token)" \
-        -H "Content-Type: application/json; charset=utf-8" \
-        -d {
+        curl -X POST
+    -H "Authorization: Bearer $(gcloud auth print-access-token)"
+    -H "Content-Type: application/json; charset=utf-8"
+    -d {
             "instances": [
                 {
                     "prompt": "a cat"
@@ -6074,8 +6093,8 @@ class VertexImageGeneration(VertexLLM):
             "parameters": {
                 "sampleCount": 1
             }
-        } \
-        "https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT_ID/locations/us-central1/publishers/google/models/imagegeneration:predict"
+        }
+    "https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT_ID/locations/us-central1/publishers/google/models/imagegeneration:predict"
         """
         auth_header: Optional[str] = None
         auth_header, _ = self._ensure_access_token(
@@ -6097,17 +6116,17 @@ class VertexImageGeneration(VertexLLM):
             mode="image_generation",
         )
 
-        # Transform optional params to camelCase format
+    # Transform optional params to camelCase format
         optional_params = self.transform_optional_params(optional_params)
 
-        request_data = {
+    request_data = {
             "instances": [{"prompt": prompt}],
             "parameters": optional_params,
         }
 
-        headers = self.set_headers(auth_header=auth_header, extra_headers=extra_headers)
+    headers = self.set_headers(auth_header=auth_header, extra_headers=extra_headers)
 
-        logging_obj.pre_call(
+    logging_obj.pre_call(
             input=prompt,
             api_key="",
             additional_args={
@@ -6117,16 +6136,16 @@ class VertexImageGeneration(VertexLLM):
             },
         )
 
-        response = await self.async_handler.post(
+    response = await self.async_handler.post(
             url=api_base,
             headers=headers,
             data=json.dumps(request_data),
         )
 
-        if response.status_code != 200:
+    if response.status_code != 200:
             raise Exception(f"Error: {response.status_code} {response.text}")
 
-        json_response = response.json()
+    json_response = response.json()
         return self.process_image_generation_response(
             json_response, model_response, model
         )
@@ -6136,10 +6155,12 @@ class VertexImageGeneration(VertexLLM):
             if "bytesBase64Encoded" in json_response["predictions"][0]:
                 return True
         return False
+
 ```
 
 ## File: `llms/vertex_ai/multimodal_embeddings/embedding_handler.py`
 ```
+
 import json
 from typing import Literal, Optional, Union
 
@@ -6161,7 +6182,6 @@ from litellm.types.utils import EmbeddingResponse
 from .transformation import VertexAIMultimodalEmbeddingConfig
 
 vertex_multimodal_embedding_handler = VertexAIMultimodalEmbeddingConfig()
-
 
 class VertexMultimodalEmbedding(VertexLLM):
     def __init__(self) -> None:
@@ -6198,7 +6218,7 @@ class VertexMultimodalEmbedding(VertexLLM):
             custom_llm_provider=custom_llm_provider,
         )
 
-        auth_header, url = self._get_token_and_url(
+    auth_header, url = self._get_token_and_url(
             model=model,
             auth_header=_auth_header,
             gemini_api_key=api_key,
@@ -6212,7 +6232,7 @@ class VertexMultimodalEmbedding(VertexLLM):
             mode="embedding",
         )
 
-        if client is None:
+    if client is None:
             _params = {}
             if timeout is not None:
                 if isinstance(timeout, float) or isinstance(timeout, int):
@@ -6221,15 +6241,15 @@ class VertexMultimodalEmbedding(VertexLLM):
             else:
                 _params["timeout"] = httpx.Timeout(timeout=600.0, connect=5.0)
 
-            sync_handler: HTTPHandler = HTTPHandler(**_params)  # type: ignore
+    sync_handler: HTTPHandler = HTTPHandler(**_params)  # type: ignore
         else:
             sync_handler = client  # type: ignore
 
-        request_data = vertex_multimodal_embedding_handler.transform_embedding_request(
+    request_data = vertex_multimodal_embedding_handler.transform_embedding_request(
             model, input, optional_params, headers
         )
 
-        headers = vertex_multimodal_embedding_handler.validate_environment(
+    headers = vertex_multimodal_embedding_handler.validate_environment(
             headers=headers,
             model=model,
             messages=[],
@@ -6239,7 +6259,7 @@ class VertexMultimodalEmbedding(VertexLLM):
             litellm_params=litellm_params,
         )
 
-        ## LOGGING
+    ## LOGGING
         logging_obj.pre_call(
             input=input,
             api_key="",
@@ -6250,7 +6270,7 @@ class VertexMultimodalEmbedding(VertexLLM):
             },
         )
 
-        if aembedding is True:
+    if aembedding is True:
             return self.async_multimodal_embedding(  # type: ignore
                 model=model,
                 api_base=url,
@@ -6265,13 +6285,13 @@ class VertexMultimodalEmbedding(VertexLLM):
                 api_key=api_key,
             )
 
-        response = sync_handler.post(
+    response = sync_handler.post(
             url=url,
             headers=headers,
             data=json.dumps(request_data),
         )
 
-        return vertex_multimodal_embedding_handler.transform_embedding_response(
+    return vertex_multimodal_embedding_handler.transform_embedding_response(
             model=model,
             raw_response=response,
             model_response=model_response,
@@ -6309,7 +6329,7 @@ class VertexMultimodalEmbedding(VertexLLM):
         else:
             client = client  # type: ignore
 
-        try:
+    try:
             response = await client.post(api_base, headers=headers, json=data)  # type: ignore
             response.raise_for_status()
         except httpx.HTTPStatusError as err:
@@ -6318,7 +6338,7 @@ class VertexMultimodalEmbedding(VertexLLM):
         except httpx.TimeoutException:
             raise VertexAIError(status_code=408, message="Timeout error occurred.")
 
-        return vertex_multimodal_embedding_handler.transform_embedding_response(
+    return vertex_multimodal_embedding_handler.transform_embedding_response(
             model=model,
             raw_response=response,
             model_response=model_response,
@@ -6328,10 +6348,12 @@ class VertexMultimodalEmbedding(VertexLLM):
             optional_params=optional_params,
             litellm_params=litellm_params,
         )
+
 ```
 
 ## File: `llms/vertex_ai/multimodal_embeddings/transformation.py`
 ```
+
 from typing import List, Optional, Union, cast
 
 from httpx import Headers, Response
@@ -6357,7 +6379,6 @@ from litellm.utils import _count_characters, is_base64_encoded
 
 from ...base_llm.embedding.transformation import BaseEmbeddingConfig
 from ..common_utils import VertexAIError
-
 
 class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
     def get_supported_openai_params(self, model: str) -> list:
@@ -6396,10 +6417,10 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
         """
         Process the input element for multimodal embedding requests. checks if the if the input is gcs uri, base64 encoded image or plain text.
 
-        Args:
+    Args:
             input_element (str): The input element to process.
 
-        Returns:
+    Returns:
             Dict[str, Any]: A dictionary representing the processed input element.
         """
         if len(input_element) == 0:
@@ -6428,27 +6449,27 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
         """
         Process the input for multimodal embedding requests.
 
-        Args:
+    Args:
             _input (Union[list, str]): The input data to process.
 
-        Returns:
+    Returns:
             Union[Instance, List[Instance]]: Either a single Instance or list of Instance objects.
         """
         _input_list = [_input] if not isinstance(_input, list) else _input
         processed_instances = []
 
-        i = 0
+    i = 0
         while i < len(_input_list):
             current = _input_list[i]
 
-            # Look ahead for potential media elements
+    # Look ahead for potential media elements
             next_elem = _input_list[i + 1] if i + 1 < len(_input_list) else None
 
-            # If current is a text and next is a GCS URI, or current is a GCS URI
+    # If current is a text and next is a GCS URI, or current is a GCS URI
             if isinstance(current, str):
                 instance_args: Instance = {}
 
-                # Process current element
+    # Process current element
                 if "gs://" not in current:
                     instance_args["text"] = current
                 elif "mp4" in current:
@@ -6456,7 +6477,7 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
                 else:
                     instance_args["image"] = InstanceImage(gcsUri=current)
 
-                # Check next element if it's a GCS URI
+    # Check next element if it's a GCS URI
                 if next_elem and isinstance(next_elem, str) and "gs://" in next_elem:
                     if "mp4" in next_elem:
                         instance_args["video"] = InstanceVideo(gcsUri=next_elem)
@@ -6466,10 +6487,10 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
                 else:
                     i += 1  # Move to next element
 
-                processed_instances.append(instance_args)
+    processed_instances.append(instance_args)
                 continue
 
-            # Handle dict or other types
+    # Handle dict or other types
             if isinstance(current, dict):
                 instance = Instance(**current)
                 processed_instances.append(instance)
@@ -6477,7 +6498,7 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
                 raise ValueError(f"Unsupported input type: {type(current)}")
             i += 1
 
-        return processed_instances
+    return processed_instances
 
     def transform_embedding_request(
         self,
@@ -6488,9 +6509,9 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
     ) -> dict:
         optional_params = optional_params or {}
 
-        request_data = VertexMultimodalEmbeddingRequest(instances=[])
+    request_data = VertexMultimodalEmbeddingRequest(instances=[])
 
-        if "instances" in optional_params:
+    if "instances" in optional_params:
             request_data["instances"] = optional_params["instances"]
         elif isinstance(input, list):
             vertex_instances: List[Instance] = self.process_openai_embedding_input(
@@ -6498,16 +6519,16 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
             )
             request_data["instances"] = vertex_instances
 
-        else:
+    else:
             # construct instances
             vertex_request_instance = Instance(**optional_params)
 
-            if isinstance(input, str):
+    if isinstance(input, str):
                 vertex_request_instance = self._process_input_element(input)
 
-            request_data["instances"] = [vertex_request_instance]
+    request_data["instances"] = [vertex_request_instance]
 
-        return cast(dict, request_data)
+    return cast(dict, request_data)
 
     def transform_embedding_response(
         self,
@@ -6523,7 +6544,7 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
         if raw_response.status_code != 200:
             raise Exception(f"Error: {raw_response.status_code} {raw_response.text}")
 
-        _json_response = raw_response.json()
+    _json_response = raw_response.json()
         if "predictions" not in _json_response:
             raise InternalServerError(
                 message=f"embedding response does not contain 'predictions', got {_json_response}",
@@ -6537,12 +6558,12 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
         )
         model_response.model = model
 
-        model_response.usage = self.calculate_usage(
+    model_response.usage = self.calculate_usage(
             request_data=cast(VertexMultimodalEmbeddingRequest, request_data),
             vertex_predictions=vertex_predictions,
         )
 
-        return model_response
+    return model_response
 
     def calculate_usage(
         self,
@@ -6553,7 +6574,7 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
         prompt: Optional[str] = None
         character_count: Optional[int] = None
 
-        for instance in request_data["instances"]:
+    for instance in request_data["instances"]:
             text = instance.get("text")
             if text:
                 if prompt is None:
@@ -6561,16 +6582,16 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
                 else:
                     prompt += text
 
-        if prompt is not None:
+    if prompt is not None:
             character_count = _count_characters(prompt)
 
-        ## Calculate image embeddings usage
+    ## Calculate image embeddings usage
         image_count = 0
         for instance in request_data["instances"]:
             if instance.get("image"):
                 image_count += 1
 
-        ## Calculate video embeddings usage
+    ## Calculate video embeddings usage
         video_length_seconds = 0
         for prediction in vertex_predictions["predictions"]:
             video_embeddings = prediction.get("videoEmbeddings")
@@ -6579,13 +6600,13 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
                     duration = embedding["endOffsetSec"] - embedding["startOffsetSec"]
                     video_length_seconds += duration
 
-        prompt_tokens_details = PromptTokensDetailsWrapper(
+    prompt_tokens_details = PromptTokensDetailsWrapper(
             character_count=character_count,
             image_count=image_count,
             video_length_seconds=video_length_seconds,
         )
 
-        return Usage(
+    return Usage(
             prompt_tokens=0,
             completion_tokens=0,
             total_tokens=0,
@@ -6629,10 +6650,12 @@ class VertexAIMultimodalEmbeddingConfig(BaseEmbeddingConfig):
         return VertexAIError(
             status_code=status_code, message=error_message, headers=headers
         )
+
 ```
 
 ## File: `llms/vertex_ai/text_to_speech/text_to_speech_handler.py`
 ```
+
 from typing import Optional, TypedDict, Union
 
 import httpx
@@ -6646,34 +6669,29 @@ from litellm.llms.openai.openai import HttpxBinaryResponseContent
 from litellm.llms.vertex_ai.gemini.vertex_and_google_ai_studio_gemini import VertexLLM
 from litellm.types.llms.vertex_ai import VERTEX_CREDENTIALS_TYPES
 
-
 class VertexInput(TypedDict, total=False):
     text: Optional[str]
     ssml: Optional[str]
-
 
 class VertexVoice(TypedDict, total=False):
     languageCode: str
     name: str
 
-
 class VertexAudioConfig(TypedDict, total=False):
     audioEncoding: str
     speakingRate: str
-
 
 class VertexTextToSpeechRequest(TypedDict, total=False):
     input: VertexInput
     voice: VertexVoice
     audioConfig: Optional[VertexAudioConfig]
 
-
 class VertexTextToSpeechAPI(VertexLLM):
     """
     Vertex methods to support for batches
     """
 
-    def __init__(self) -> None:
+    def__init__(self) -> None:
         super().__init__()
 
     def audio_speech(
@@ -6693,14 +6711,14 @@ class VertexTextToSpeechAPI(VertexLLM):
     ) -> HttpxBinaryResponseContent:
         import base64
 
-        ####### Authenticate with Vertex AI ########
+    ####### Authenticate with Vertex AI ########
         _auth_header, vertex_project = self._ensure_access_token(
             credentials=vertex_credentials,
             project_id=vertex_project,
             custom_llm_provider="vertex_ai_beta",
         )
 
-        auth_header, _ = self._get_token_and_url(
+    auth_header, _ = self._get_token_and_url(
             model="",
             auth_header=_auth_header,
             gemini_api_key=None,
@@ -6712,24 +6730,24 @@ class VertexTextToSpeechAPI(VertexLLM):
             api_base=api_base,
         )
 
-        headers = {
+    headers = {
             "Authorization": f"Bearer {auth_header}",
             "x-goog-user-project": vertex_project,
             "Content-Type": "application/json",
             "charset": "UTF-8",
         }
 
-        ######### End of Authentication ###########
+    ######### End of Authentication ###########
 
-        ####### Build the request ################
+    ####### Build the request ################
         # API Ref: https://cloud.google.com/text-to-speech/docs/reference/rest/v1/text/synthesize
         kwargs = kwargs or {}
         optional_params = optional_params or {}
 
-        vertex_input = VertexInput(text=input)
+    vertex_input = VertexInput(text=input)
         validate_vertex_input(vertex_input, kwargs, optional_params)
 
-        # required param
+    # required param
         if voice is not None:
             vertex_voice = VertexVoice(**voice)
         elif "voice" in kwargs:
@@ -6741,7 +6759,7 @@ class VertexTextToSpeechAPI(VertexLLM):
                 name="en-US-Studio-O",
             )
 
-        if "audioConfig" in kwargs:
+    if "audioConfig" in kwargs:
             vertex_audio_config = VertexAudioConfig(**kwargs["audioConfig"])
         else:
             # use defaults to not fail the request
@@ -6750,16 +6768,16 @@ class VertexTextToSpeechAPI(VertexLLM):
                 speakingRate="1",
             )
 
-        request = VertexTextToSpeechRequest(
+    request = VertexTextToSpeechRequest(
             input=vertex_input,
             voice=vertex_voice,
             audioConfig=vertex_audio_config,
         )
 
-        url = "https://texttospeech.googleapis.com/v1/text:synthesize"
+    url = "https://texttospeech.googleapis.com/v1/text:synthesize"
         ########## End of building request ############
 
-        ########## Log the request for debugging / logging ############
+    ########## Log the request for debugging / logging ############
         logging_obj.pre_call(
             input=[],
             api_key="",
@@ -6770,7 +6788,7 @@ class VertexTextToSpeechAPI(VertexLLM):
             },
         )
 
-        ########## End of logging ############
+    ########## End of logging ############
         ####### Send the request ###################
         if _is_async is True:
             return self.async_audio_speech(  # type:ignore
@@ -6778,7 +6796,7 @@ class VertexTextToSpeechAPI(VertexLLM):
             )
         sync_handler = _get_httpx_client()
 
-        response = sync_handler.post(
+    response = sync_handler.post(
             url=url,
             headers=headers,
             json=request,  # type: ignore
@@ -6790,18 +6808,18 @@ class VertexTextToSpeechAPI(VertexLLM):
         ############ Process the response ############
         _json_response = response.json()
 
-        response_content = _json_response["audioContent"]
+    response_content = _json_response["audioContent"]
 
-        # Decode base64 to get binary content
+    # Decode base64 to get binary content
         binary_data = base64.b64decode(response_content)
 
-        # Create an httpx.Response object
+    # Create an httpx.Response object
         response = httpx.Response(
             status_code=200,
             content=binary_data,
         )
 
-        # Initialize the HttpxBinaryResponseContent instance
+    # Initialize the HttpxBinaryResponseContent instance
         http_binary_response = HttpxBinaryResponseContent(response)
         return http_binary_response
 
@@ -6814,38 +6832,37 @@ class VertexTextToSpeechAPI(VertexLLM):
     ) -> HttpxBinaryResponseContent:
         import base64
 
-        async_handler = get_async_httpx_client(
+    async_handler = get_async_httpx_client(
             llm_provider=litellm.LlmProviders.VERTEX_AI
         )
 
-        response = await async_handler.post(
+    response = await async_handler.post(
             url=url,
             headers=headers,
             json=request,  # type: ignore
         )
 
-        if response.status_code != 200:
+    if response.status_code != 200:
             raise Exception(
                 f"Request did not return a 200 status code: {response.status_code}, {response.text}"
             )
 
-        _json_response = response.json()
+    _json_response = response.json()
 
-        response_content = _json_response["audioContent"]
+    response_content = _json_response["audioContent"]
 
-        # Decode base64 to get binary content
+    # Decode base64 to get binary content
         binary_data = base64.b64decode(response_content)
 
-        # Create an httpx.Response object
+    # Create an httpx.Response object
         response = httpx.Response(
             status_code=200,
             content=binary_data,
         )
 
-        # Initialize the HttpxBinaryResponseContent instance
+    # Initialize the HttpxBinaryResponseContent instance
         http_binary_response = HttpxBinaryResponseContent(response)
         return http_binary_response
-
 
 def validate_vertex_input(
     input_data: VertexInput, kwargs: dict, optional_params: dict
@@ -6869,22 +6886,25 @@ def validate_vertex_input(
         # check if "text" is an ssml - in this case we should pass it as ssml instead of text
         if input_data:
             _text = input_data.get("text", None) or ""
-            if "<speak>" in _text:
+            if "`<speak>`" in _text:
                 input_data["ssml"] = input_data.pop("text")
 
     if not input_data:
         raise ValueError("Either 'text' or 'ssml' must be provided.")
     if "text" in input_data and "ssml" in input_data:
         raise ValueError("Only one of 'text' or 'ssml' should be provided, not both.")
+
 ```
 
 ## File: `llms/vertex_ai/vector_stores/__init__.py`
 ```
+
 from .transformation import VertexVectorStoreConfig
 
 __all__ = ["VertexVectorStoreConfig"] ```
 
 ## File: `llms/vertex_ai/vector_stores/transformation.py`
+
 ```
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
@@ -6913,7 +6933,7 @@ else:
 class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
     """
     Configuration for Vertex AI Vector Store RAG API
-    
+  
     This implementation uses the Vertex AI RAG Engine API for vector store operations.
     """
 
@@ -6927,23 +6947,23 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
         Validate and set up authentication for Vertex AI RAG API
         """
         litellm_params = litellm_params or GenericLiteLLMParams()
-        
+      
         # Get credentials and project info
         vertex_credentials = self.get_vertex_ai_credentials(dict(litellm_params))
         vertex_project = self.get_vertex_ai_project(dict(litellm_params))
-        
+      
         # Get access token using the base class method
         access_token, project_id = self._ensure_access_token(
             credentials=vertex_credentials,
             project_id=vertex_project,
             custom_llm_provider="vertex_ai",
         )
-        
+      
         headers.update({
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json",
         })
-        
+      
         return headers
 
     def get_complete_url(
@@ -6956,10 +6976,10 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
         """
         vertex_location = self.get_vertex_ai_location(litellm_params)
         vertex_project = self.get_vertex_ai_project(litellm_params)
-        
+      
         if api_base:
             return api_base.rstrip("/")
-        
+      
         # Vertex AI RAG API endpoint for retrieveContexts
         return f"https://{vertex_location}-aiplatform.googleapis.com/v1/projects/{vertex_project}/locations/{vertex_location}"
 
@@ -6978,17 +6998,17 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
         # Convert query to string if it's a list
         if isinstance(query, list):
             query = " ".join(query)
-        
+      
         # Vertex AI RAG API endpoint for retrieving contexts
         url = f"{api_base}:retrieveContexts"
-        
+      
         # Use helper methods to get project and location, then construct full rag corpus path
         vertex_project = self.get_vertex_ai_project(litellm_params)
         vertex_location = self.get_vertex_ai_location(litellm_params)
-        
+      
         # Construct full rag corpus path
         full_rag_corpus = f"projects/{vertex_project}/locations/{vertex_location}/ragCorpora/{vector_store_id}"
-        
+      
         # Build the request body for Vertex AI RAG API
         request_body: Dict[str, Any] = {
             "vertex_rag_store": {
@@ -7007,28 +7027,28 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
         # Update logging object with details of the request
         #########################################################
         litellm_logging_obj.model_call_details["query"] = query
-        
+      
         # Add optional parameters
         max_num_results = vector_store_search_optional_params.get("max_num_results")
         if max_num_results is not None:
             request_body["query"]["rag_retrieval_config"] = {
                 "top_k": max_num_results
             }
-        
+      
         # Add filters if provided
         filters = vector_store_search_optional_params.get("filters")
         if filters is not None:
             if "rag_retrieval_config" not in request_body["query"]:
                 request_body["query"]["rag_retrieval_config"] = {}
             request_body["query"]["rag_retrieval_config"]["filter"] = filters
-        
+      
         # Add ranking options if provided
         ranking_options = vector_store_search_optional_params.get("ranking_options")
         if ranking_options is not None:
             if "rag_retrieval_config" not in request_body["query"]:
                 request_body["query"]["rag_retrieval_config"] = {}
             request_body["query"]["rag_retrieval_config"]["ranking"] = ranking_options
-        
+      
         return url, request_body
 
     def transform_search_vector_store_response(self, response: httpx.Response, litellm_logging_obj: LiteLLMLoggingObj) -> VectorStoreSearchResponse:
@@ -7040,7 +7060,7 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
             response_json = response.json()
             # Extract contexts from Vertex AI response - handle nested structure
             contexts = response_json.get("contexts", {}).get("contexts", [])
-            
+          
             # Transform contexts to standard format
             search_results = []
             for context in contexts:
@@ -7050,27 +7070,27 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
                         type="text",
                     )
                 ]
-                
+              
                 # Extract file information
                 source_uri = context.get("sourceUri", "")
                 source_display_name = context.get("sourceDisplayName", "")
-                
+              
                 # Generate file_id from source URI or use display name as fallback
                 file_id = source_uri if source_uri else source_display_name
                 filename = source_display_name if source_display_name else "Unknown Document"
-                
+              
                 # Build attributes with available metadata
                 attributes = {}
                 if source_uri:
                     attributes["sourceUri"] = source_uri
                 if source_display_name:
                     attributes["sourceDisplayName"] = source_display_name
-                
+              
                 # Add page span information if available
                 page_span = context.get("pageSpan", {})
                 if page_span:
                     attributes["pageSpan"] = page_span
-                
+              
                 result = VectorStoreSearchResult(
                     score=context.get("score", 0.0),
                     content=content,
@@ -7079,13 +7099,13 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
                     attributes=attributes,
                 )
                 search_results.append(result)
-            
+          
             return VectorStoreSearchResponse(
                 object="vector_store.search_results.page",
                 search_query=litellm_logging_obj.model_call_details.get("query", ""),
                 data=search_results
             )
-            
+          
         except Exception as e:
             raise self.get_error_class(
                 error_message=str(e),
@@ -7102,18 +7122,18 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
         Transform create request for Vertex AI RAG Corpus
         """
         url = f"{api_base}/ragCorpora"  # Base URL for creating RAG corpus
-        
+      
         # Build the request body for Vertex AI RAG Corpus creation
         request_body: Dict[str, Any] = {
             "display_name": vector_store_create_optional_params.get("name", "litellm-vector-store"),
             "description": "Vector store created via LiteLLM"
         }
-        
+      
         # Add metadata if provided
         metadata = vector_store_create_optional_params.get("metadata")
         if metadata is not None:
             request_body["labels"] = metadata
-        
+      
         return url, request_body
 
     def transform_create_vector_store_response(self, response: httpx.Response) -> VectorStoreCreateResponse:
@@ -7122,11 +7142,11 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
         """
         try:
             response_json = response.json()
-            
+          
             # Extract the corpus ID from the response name
             corpus_name = response_json.get("name", "")
             corpus_id = corpus_name.split("/")[-1] if "/" in corpus_name else corpus_name
-            
+          
             # Handle createTime conversion
             create_time = response_json.get("createTime", 0)
             if isinstance(create_time, str):
@@ -7139,11 +7159,11 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
                     create_time = 0
             elif not isinstance(create_time, int):
                 create_time = 0
-            
+          
             # Handle labels safely
             labels = response_json.get("labels", {})
             metadata = labels if isinstance(labels, dict) else {}
-            
+          
             return VectorStoreCreateResponse(
                 id=corpus_id,
                 object="vector_store",
@@ -7163,7 +7183,7 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
                 last_active_at=None,
                 metadata=metadata
             )
-            
+          
         except Exception as e:
             raise self.get_error_class(
                 error_message=str(e),
@@ -7173,6 +7193,7 @@ class VertexVectorStoreConfig(BaseVectorStoreConfig, VertexBase):
 
 ## File: `llms/vertex_ai/vertex_ai_non_gemini.py`
 ```
+
 import json
 import os
 import time
@@ -7187,7 +7208,6 @@ from litellm.llms.custom_httpx.http_handler import _DEFAULT_TTL_FOR_HTTPX_CLIENT
 from litellm.types.llms.vertex_ai import *
 from litellm.utils import CustomStreamWrapper, ModelResponse, Usage
 
-
 class VertexAIError(Exception):
     def __init__(self, status_code, message):
         self.status_code = status_code
@@ -7200,20 +7220,19 @@ class VertexAIError(Exception):
             self.message
         )  # Call the base class constructor with the parameters it needs
 
-
 class TextStreamer:
     """
     Fake streaming iterator for Vertex AI Model Garden calls
     """
 
-    def __init__(self, text):
+    def__init__(self, text):
         self.text = text.split()  # let's assume words as a streaming unit
         self.index = 0
 
-    def __iter__(self):
+    def__iter__(self):
         return self
 
-    def __next__(self):
+    def__next__(self):
         if self.index < len(self.text):
             result = self.text[self.index]
             self.index += 1
@@ -7221,10 +7240,10 @@ class TextStreamer:
         else:
             raise StopIteration
 
-    def __aiter__(self):
+    def__aiter__(self):
         return self
 
-    async def __anext__(self):
+    async def__anext__(self):
         if self.index < len(self.text):
             result = self.text[self.index]
             self.index += 1
@@ -7232,17 +7251,14 @@ class TextStreamer:
         else:
             raise StopAsyncIteration  # once we run out of data to stream, we raise this error
 
-
 def _get_client_cache_key(
     model: str, vertex_project: Optional[str], vertex_location: Optional[str]
 ):
     _cache_key = f"{model}-{vertex_project}-{vertex_location}"
     return _cache_key
 
-
 def _get_client_from_cache(client_cache_key: str):
     return litellm.in_memory_llm_clients_cache.get_cache(client_cache_key)
-
 
 def _set_client_in_cache(client_cache_key: str, vertex_llm_model: Any):
     litellm.in_memory_llm_clients_cache.set_cache(
@@ -7250,7 +7266,6 @@ def _set_client_in_cache(client_cache_key: str, vertex_llm_model: Any):
         value=vertex_llm_model,
         ttl=_DEFAULT_TTL_FOR_HTTPX_CLIENTS,
     )
-
 
 def completion(  # noqa: PLR0915
     model: str,
@@ -7272,7 +7287,7 @@ def completion(  # noqa: PLR0915
 
     This is the handler for OLDER PALM MODELS and VERTEX AI MODEL GARDEN
 
-    For Vertex AI Anthropic: `vertex_anthropic.py`
+    For Vertex AI Anthropic:`vertex_anthropic.py`
     For Gemini: `vertex_httpx.py`
     """
     try:
@@ -7288,7 +7303,7 @@ def completion(  # noqa: PLR0915
     ):
         raise VertexAIError(
             status_code=400,
-            message="""Upgrade vertex ai. Run `pip install "google-cloud-aiplatform>=1.38"`""",
+            message="""Upgrade vertex ai. Run`pip install "google-cloud-aiplatform>=1.38"`""",
         )
     try:
         import google.auth  # type: ignore
@@ -7302,25 +7317,25 @@ def completion(  # noqa: PLR0915
         from vertexai.preview.generative_models import GenerativeModel
         from vertexai.preview.language_models import ChatModel, CodeChatModel
 
-        ## Load credentials with the correct quota project ref: https://github.com/googleapis/python-aiplatform/issues/2557#issuecomment-1709284744
+    ## Load credentials with the correct quota project ref: https://github.com/googleapis/python-aiplatform/issues/2557#issuecomment-1709284744
         print_verbose(
             f"VERTEX AI: vertex_project={vertex_project}; vertex_location={vertex_location}"
         )
 
-        _cache_key = _get_client_cache_key(
+    _cache_key = _get_client_cache_key(
             model=model, vertex_project=vertex_project, vertex_location=vertex_location
         )
         _vertex_llm_model_object = _get_client_from_cache(client_cache_key=_cache_key)
 
-        if _vertex_llm_model_object is None:
+    if _vertex_llm_model_object is None:
             from google.auth.credentials import Credentials
 
-            if vertex_credentials is not None and isinstance(vertex_credentials, str):
+    if vertex_credentials is not None and isinstance(vertex_credentials, str):
                 import google.oauth2.service_account
 
-                json_obj = json.loads(vertex_credentials)
+    json_obj = json.loads(vertex_credentials)
 
-                creds = (
+    creds = (
                     google.oauth2.service_account.Credentials.from_service_account_info(
                         json_obj,
                         scopes=["https://www.googleapis.com/auth/cloud-platform"],
@@ -7337,13 +7352,13 @@ def completion(  # noqa: PLR0915
                 credentials=cast(Credentials, creds),
             )
 
-        ## Load Config
+    ## Load Config
         config = litellm.VertexAIConfig.get_config()
         for k, v in config.items():
             if k not in optional_params:
                 optional_params[k] = v
 
-        ## Process safety settings into format expected by vertex AI
+    ## Process safety settings into format expected by vertex AI
         safety_settings = None
         if "safety_settings" in optional_params:
             safety_settings = optional_params.pop("safety_settings")
@@ -7355,9 +7370,9 @@ def completion(  # noqa: PLR0915
                 gapic_content_types.SafetySetting(x) for x in safety_settings
             ]
 
-        # vertexai does not use an API key, it looks for credentials.json in the environment
+    # vertexai does not use an API key, it looks for credentials.json in the environment
 
-        prompt = " ".join(
+    prompt = " ".join(
             [
                 message.get("content")
                 for message in messages
@@ -7365,9 +7380,9 @@ def completion(  # noqa: PLR0915
             ]
         )
 
-        mode = ""
+    mode = ""
 
-        request_str = ""
+    request_str = ""
         response_obj = None
         instances = None
         client_options = {
@@ -7417,7 +7432,7 @@ def completion(  # noqa: PLR0915
         else:  # assume vertex model garden on public endpoint
             mode = "custom"
 
-            instances = [optional_params.copy()]
+    instances = [optional_params.copy()]
             instances[0]["prompt"] = prompt
             instances = [
                 json_format.ParseDict(instance_dict, Value())
@@ -7426,7 +7441,7 @@ def completion(  # noqa: PLR0915
             # Will determine the API used based on async parameter
             llm_model = None
 
-        # NOTE: async prediction and streaming under "private" mode isn't supported by aiplatform right now
+    # NOTE: async prediction and streaming under "private" mode isn't supported by aiplatform right now
         if acompletion is True:
             data = {
                 "llm_model": llm_model,
@@ -7450,18 +7465,18 @@ def completion(  # noqa: PLR0915
                 # async streaming
                 return async_streaming(**data)
 
-            return async_completion(**data)
+    return async_completion(**data)
 
-        completion_response = None
+    completion_response = None
 
-        stream = optional_params.pop(
+    stream = optional_params.pop(
             "stream", None
         )  # See note above on handling streaming for vertex ai
         if mode == "chat":
             chat = llm_model.start_chat()
             request_str += "chat = llm_model.start_chat()\n"
 
-            if fake_stream is not True and stream is True:
+    if fake_stream is not True and stream is True:
                 # NOTE: VertexAI does not accept stream=True as a param and raises an error,
                 # we handle this by removing 'stream' from optional params and sending the request
                 # after we get the response we add optional_params["stream"] = True, since main.py needs to know it's a streaming response to then transform it for the OpenAI format
@@ -7469,7 +7484,7 @@ def completion(  # noqa: PLR0915
                     "stream", None
                 )  # vertex ai raises an error when passing stream in optional params
 
-                request_str += (
+    request_str += (
                     f"chat.send_message_streaming({prompt}, **{optional_params})\n"
                 )
                 ## LOGGING
@@ -7482,11 +7497,11 @@ def completion(  # noqa: PLR0915
                     },
                 )
 
-                model_response = chat.send_message_streaming(prompt, **optional_params)
+    model_response = chat.send_message_streaming(prompt, **optional_params)
 
-                return model_response
+    return model_response
 
-            request_str += f"chat.send_message({prompt}, **{optional_params}).text\n"
+    request_str += f"chat.send_message({prompt}, **{optional_params}).text\n"
             ## LOGGING
             logging_obj.pre_call(
                 input=prompt,
@@ -7513,9 +7528,9 @@ def completion(  # noqa: PLR0915
                 )
                 model_response = llm_model.predict_streaming(prompt, **optional_params)
 
-                return model_response
+    return model_response
 
-            request_str += f"llm_model.predict({prompt}, **{optional_params}).text\n"
+    request_str += f"llm_model.predict({prompt}, **{optional_params}).text\n"
             ## LOGGING
             logging_obj.pre_call(
                 input=prompt,
@@ -7531,12 +7546,12 @@ def completion(  # noqa: PLR0915
             Vertex AI Model Garden
             """
 
-            if vertex_project is None or vertex_location is None:
+    if vertex_project is None or vertex_location is None:
                 raise ValueError(
                     "Vertex project and location are required for custom endpoint"
                 )
 
-            ## LOGGING
+    ## LOGGING
             logging_obj.pre_call(
                 input=prompt,
                 api_key=None,
@@ -7559,7 +7574,7 @@ def completion(  # noqa: PLR0915
                 endpoint=endpoint_path, instances=instances
             ).predictions
 
-            completion_response = response[0]
+    completion_response = response[0]
             if (
                 isinstance(completion_response, str)
                 and "\nOutput:\n" in completion_response
@@ -7588,7 +7603,7 @@ def completion(  # noqa: PLR0915
             request_str += f"llm_model.predict(instances={instances})\n"
             response = llm_model.predict(instances=instances).predictions
 
-            completion_response = response[0]
+    completion_response = response[0]
             if (
                 isinstance(completion_response, str)
                 and "\nOutput:\n" in completion_response
@@ -7598,12 +7613,12 @@ def completion(  # noqa: PLR0915
                 response = TextStreamer(completion_response)
                 return response
 
-        ## LOGGING
+    ## LOGGING
         logging_obj.post_call(
             input=prompt, api_key=None, original_response=completion_response
         )
 
-        ## RESPONSE OBJECT
+    ## RESPONSE OBJECT
         if isinstance(completion_response, litellm.Message):
             model_response.choices[0].message = completion_response  # type: ignore
         elif len(str(completion_response)) > 0:
@@ -7640,14 +7655,14 @@ def completion(  # noqa: PLR0915
                     )
                 )
 
-            usage = Usage(
+    usage = Usage(
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 total_tokens=prompt_tokens + completion_tokens,
             )
         setattr(model_response, "usage", usage)
 
-        if fake_stream is True and stream is True:
+    if fake_stream is True and stream is True:
             return ModelResponseIterator(model_response)
         return model_response
     except Exception as e:
@@ -7656,7 +7671,6 @@ def completion(  # noqa: PLR0915
         raise litellm.APIConnectionError(
             message=str(e), llm_provider="vertex_ai", model=model
         )
-
 
 async def async_completion(  # noqa: PLR0915
     llm_model,
@@ -7716,12 +7730,12 @@ async def async_completion(  # noqa: PLR0915
             """
             from google.cloud import aiplatform  # type: ignore
 
-            if vertex_project is None or vertex_location is None:
+    if vertex_project is None or vertex_location is None:
                 raise ValueError(
                     "Vertex project and location are required for custom endpoint"
                 )
 
-            ## LOGGING
+    ## LOGGING
             logging_obj.pre_call(
                 input=prompt,
                 api_key=None,
@@ -7731,7 +7745,7 @@ async def async_completion(  # noqa: PLR0915
                 },
             )
 
-            llm_model = aiplatform.gapic.PredictionServiceAsyncClient(
+    llm_model = aiplatform.gapic.PredictionServiceAsyncClient(
                 client_options=client_options
             )
             request_str += f"llm_model = aiplatform.gapic.PredictionServiceAsyncClient(client_options={client_options})\n"
@@ -7753,13 +7767,13 @@ async def async_completion(  # noqa: PLR0915
             ):
                 completion_response = completion_response.split("\nOutput:\n", 1)[1]
 
-        elif mode == "private":
+    elif mode == "private":
             request_str += f"llm_model.predict_async(instances={instances})\n"
             response_obj = await llm_model.predict_async(
                 instances=instances,
             )
 
-            response = response_obj.predictions
+    response = response_obj.predictions
             completion_response = response[0]
             if (
                 isinstance(completion_response, str)
@@ -7767,12 +7781,12 @@ async def async_completion(  # noqa: PLR0915
             ):
                 completion_response = completion_response.split("\nOutput:\n", 1)[1]
 
-        ## LOGGING
+    ## LOGGING
         logging_obj.post_call(
             input=prompt, api_key=None, original_response=completion_response
         )
 
-        ## RESPONSE OBJECT
+    ## RESPONSE OBJECT
         if isinstance(completion_response, litellm.Message):
             model_response.choices[0].message = completion_response  # type: ignore
         elif len(str(completion_response)) > 0:
@@ -7809,7 +7823,7 @@ async def async_completion(  # noqa: PLR0915
                     )
                 )
 
-            # set usage
+    # set usage
             usage = Usage(
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
@@ -7819,7 +7833,6 @@ async def async_completion(  # noqa: PLR0915
         return model_response
     except Exception as e:
         raise VertexAIError(status_code=500, message=str(e))
-
 
 async def async_streaming(  # noqa: PLR0915
     llm_model,
@@ -7882,14 +7895,14 @@ async def async_streaming(  # noqa: PLR0915
     elif mode == "custom":
         from google.cloud import aiplatform  # type: ignore
 
-        if vertex_project is None or vertex_location is None:
+    if vertex_project is None or vertex_location is None:
             raise ValueError(
                 "Vertex project and location are required for custom endpoint"
             )
 
-        stream = optional_params.pop("stream", None)
+    stream = optional_params.pop("stream", None)
 
-        ## LOGGING
+    ## LOGGING
         logging_obj.pre_call(
             input=prompt,
             api_key=None,
@@ -7913,7 +7926,7 @@ async def async_streaming(  # noqa: PLR0915
             instances=instances,
         )
 
-        response = response_obj.predictions
+    response = response_obj.predictions
         completion_response = response[0]
         if (
             isinstance(completion_response, str)
@@ -7955,12 +7968,13 @@ async def async_streaming(  # noqa: PLR0915
     )
 
     return streamwrapper
+
 ```
 
 ## File: `llms/vertex_ai/vertex_ai_partner_models/__init__.py`
 ```
-from litellm.llms.base_llm.chat.transformation import BaseConfig
 
+from litellm.llms.base_llm.chat.transformation import BaseConfig
 
 def get_vertex_ai_partner_model_config(
     model: str, vertex_publisher_or_api_spec: str
@@ -7969,41 +7983,42 @@ def get_vertex_ai_partner_model_config(
     if vertex_publisher_or_api_spec == "anthropic":
         from .anthropic.transformation import VertexAIAnthropicConfig
 
-        return VertexAIAnthropicConfig()
+    return VertexAIAnthropicConfig()
     elif vertex_publisher_or_api_spec == "ai21":
         from .ai21.transformation import VertexAIAi21Config
 
-        return VertexAIAi21Config()
+    return VertexAIAi21Config()
     elif (
         vertex_publisher_or_api_spec == "openapi"
         or vertex_publisher_or_api_spec == "mistralai"
     ):
         from .llama3.transformation import VertexAILlama3Config
 
-        return VertexAILlama3Config()
+    return VertexAILlama3Config()
     else:
         raise ValueError(f"Unsupported model: {model}")
+
 ```
 
 ## File: `llms/vertex_ai/vertex_ai_partner_models/ai21/transformation.py`
 ```
+
 import types
 from typing import Optional
 
 import litellm
 from litellm.llms.openai.chat.gpt_transformation import OpenAIGPTConfig
 
-
 class VertexAIAi21Config(OpenAIGPTConfig):
     """
     Reference: https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/ai21
 
-    The class `VertexAIAi21Config` provides configuration for the VertexAI's AI21 API interface
+    The class`VertexAIAi21Config` provides configuration for the VertexAI's AI21 API interface
 
     -> Supports all OpenAI parameters
     """
 
-    def __init__(
+    def__init__(
         self,
         max_tokens: Optional[int] = None,
     ) -> None:
@@ -8047,10 +8062,12 @@ class VertexAIAi21Config(OpenAIGPTConfig):
             model=model,
             drop_params=drop_params,
         )
+
 ```
 
 ## File: `llms/vertex_ai/vertex_ai_partner_models/anthropic/experimental_pass_through/transformation.py`
 ```
+
 from typing import Any, Dict, List, Optional, Tuple
 
 from litellm.llms.anthropic.experimental_pass_through.messages.transformation import (
@@ -8060,7 +8077,6 @@ from litellm.types.llms.vertex_ai import VertexPartnerProvider
 from litellm.types.router import GenericLiteLLMParams
 
 from ....vertex_llm_base import VertexBase
-
 
 class VertexAIPartnerModelsAnthropicMessagesConfig(AnthropicMessagesConfig, VertexBase):
     def validate_anthropic_messages_environment(
@@ -8076,22 +8092,22 @@ class VertexAIPartnerModelsAnthropicMessagesConfig(AnthropicMessagesConfig, Vert
         """
         OPTIONAL
 
-        Validate the environment for the request
+    Validate the environment for the request
         """
         if "Authorization" not in headers:
             vertex_ai_project = VertexBase.get_vertex_ai_project(litellm_params)
             vertex_credentials = VertexBase.get_vertex_ai_credentials(litellm_params)
             vertex_ai_location = VertexBase.get_vertex_ai_location(litellm_params)
 
-            access_token, project_id = self._ensure_access_token(
+    access_token, project_id = self._ensure_access_token(
                 credentials=vertex_credentials,
                 project_id=vertex_ai_project,
                 custom_llm_provider="vertex_ai",
             )
 
-            headers["Authorization"] = f"Bearer {access_token}"
+    headers["Authorization"] = f"Bearer {access_token}"
 
-            api_base = self.get_complete_vertex_url(
+    api_base = self.get_complete_vertex_url(
                 custom_api_base=api_base,
                 vertex_location=vertex_ai_location,
                 vertex_project=vertex_ai_project,
@@ -8101,7 +8117,7 @@ class VertexAIPartnerModelsAnthropicMessagesConfig(AnthropicMessagesConfig, Vert
                 model=model,
             )
 
-        headers["content-type"] = "application/json"
+    headers["content-type"] = "application/json"
         return headers, api_base
 
     def get_complete_url(
@@ -8135,18 +8151,22 @@ class VertexAIPartnerModelsAnthropicMessagesConfig(AnthropicMessagesConfig, Vert
             headers=headers,
         )
 
-        anthropic_messages_request["anthropic_version"] = "vertex-2023-10-16"
+    anthropic_messages_request["anthropic_version"] = "vertex-2023-10-16"
 
-        anthropic_messages_request.pop(
+    anthropic_messages_request.pop(
             "model", None
         )  # do not pass model in request body to vertex ai
         return anthropic_messages_request
+
 ```
 
 ## File: `llms/vertex_ai/vertex_ai_partner_models/anthropic/transformation.py`
 ```
+
 # What is this?
+
 ## Handler file for calling claude-3 on vertex ai
+
 from typing import Any, List, Optional
 
 import httpx
@@ -8157,7 +8177,6 @@ from litellm.types.llms.openai import AllMessageValues
 from litellm.types.utils import ModelResponse
 
 from ....anthropic.chat.transformation import AnthropicConfig
-
 
 class VertexAIError(Exception):
     def __init__(self, status_code, message):
@@ -8171,19 +8190,18 @@ class VertexAIError(Exception):
             self.message
         )  # Call the base class constructor with the parameters it needs
 
-
 class VertexAIAnthropicConfig(AnthropicConfig):
     """
     Reference:https://docs.anthropic.com/claude/reference/messages_post
 
     Note that the API for Claude on Vertex differs from the Anthropic API documentation in the following ways:
 
-    - `model` is not a valid parameter. The model is instead specified in the Google Cloud endpoint URL.
+    -`model` is not a valid parameter. The model is instead specified in the Google Cloud endpoint URL.
     - `anthropic_version` is a required parameter and must be set to "vertex-2023-10-16".
 
-    The class `VertexAIAnthropicConfig` provides configuration for the VertexAI's Anthropic API interface. Below are the parameters:
+    The class`VertexAIAnthropicConfig` provides configuration for the VertexAI's Anthropic API interface. Below are the parameters:
 
-    - `max_tokens` Required (integer) max tokens,
+    -`max_tokens` Required (integer) max tokens,
     - `anthropic_version` Required (string) version of anthropic for bedrock - e.g. "bedrock-2023-05-31"
     - `system` Optional (string) the system prompt, conversion from openai format to this is handled in factory.py
     - `temperature` Optional (float) The amount of randomness injected into the response
@@ -8214,7 +8232,7 @@ class VertexAIAnthropicConfig(AnthropicConfig):
             headers=headers,
         )
 
-        data.pop("model", None)  # vertex anthropic doesn't accept 'model' parameter
+    data.pop("model", None)  # vertex anthropic doesn't accept 'model' parameter
         return data
 
     def transform_response(
@@ -8246,7 +8264,7 @@ class VertexAIAnthropicConfig(AnthropicConfig):
         )
         response.model = model
 
-        return response
+    return response
 
     @classmethod
     def is_supported_model(cls, model: str, custom_llm_provider: str) -> bool:
@@ -8263,10 +8281,12 @@ class VertexAIAnthropicConfig(AnthropicConfig):
         elif model in litellm.vertex_anthropic_models:
             return True
         return False
+
 ```
 
 ## File: `llms/vertex_ai/vertex_ai_partner_models/llama3/transformation.py`
 ```
+
 import types
 from typing import Any, List, Optional
 
@@ -8279,21 +8299,20 @@ from litellm.types.utils import ModelResponse, Usage
 
 from ...common_utils import VertexAIError
 
-
 class VertexAILlama3Config(OpenAIGPTConfig):
     """
     Reference:https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/llama#streaming
 
-    The class `VertexAILlama3Config` provides configuration for the VertexAI's Llama API interface. Below are the parameters:
+    The class`VertexAILlama3Config` provides configuration for the VertexAI's Llama API interface. Below are the parameters:
 
-    - `max_tokens` Required (integer) max tokens,
+    -`max_tokens` Required (integer) max tokens,
 
     Note: Please make sure to modify the default parameters as required for your use case.
     """
 
     max_tokens: Optional[int] = None
 
-    def __init__(
+    def__init__(
         self,
         max_tokens: Optional[int] = None,
     ) -> None:
@@ -8370,7 +8389,7 @@ class VertexAILlama3Config(OpenAIGPTConfig):
             additional_args={"complete_input_dict": request_data},
         )
 
-        ## RESPONSE OBJECT
+    ## RESPONSE OBJECT
         try:
             completion_response = OpenAIChatCompletionResponse(**raw_response.json())  # type: ignore
         except Exception as e:
@@ -8387,18 +8406,22 @@ class VertexAILlama3Config(OpenAIGPTConfig):
         model_response.created = completion_response["created"]
         setattr(model_response, "usage", Usage(**completion_response["usage"]))
 
-        model_response.choices = self._transform_choices(  # type: ignore
+    model_response.choices = self._transform_choices(  # type: ignore
             choices=completion_response["choices"],
             json_mode=json_mode,
         )
 
-        return model_response
+    return model_response
+
 ```
 
 ## File: `llms/vertex_ai/vertex_ai_partner_models/main.py`
 ```
+
 # What is this?
+
 ## API Handler for calling Vertex AI Partner Models
+
 from typing import Callable, Optional, Union
 
 import httpx  # type: ignore
@@ -8413,7 +8436,6 @@ from ..vertex_llm_base import VertexBase
 
 base_llm_http_handler = BaseLLMHTTPHandler()
 
-
 class VertexAIError(Exception):
     def __init__(self, status_code, message):
         self.status_code = status_code
@@ -8426,7 +8448,6 @@ class VertexAIError(Exception):
             self.message
         )  # Call the base class constructor with the parameters it needs
 
-
 class VertexAIPartnerModels(VertexBase):
     def __init__(self) -> None:
         pass
@@ -8437,7 +8458,7 @@ class VertexAIPartnerModels(VertexBase):
         Check if the model string is a Vertex AI Partner Model
         Only use this once you have confirmed that custom_llm_provider is vertex_ai
 
-        Returns:
+    Returns:
             bool: True if the model string is a Vertex AI Partner Model, False otherwise
         """
         if (
@@ -8475,7 +8496,7 @@ class VertexAIPartnerModels(VertexBase):
         try:
             import vertexai
 
-            from litellm.llms.anthropic.chat import AnthropicChatCompletion
+    from litellm.llms.anthropic.chat import AnthropicChatCompletion
             from litellm.llms.codestral.completion.handler import (
                 CodestralTextCompletion,
             )
@@ -8486,35 +8507,35 @@ class VertexAIPartnerModels(VertexBase):
         except Exception as e:
             raise VertexAIError(
                 status_code=400,
-                message=f"""vertexai import failed please run `pip install -U "google-cloud-aiplatform>=1.38"`. Got error: {e}""",
+                message=f"""vertexai import failed please run`pip install -U "google-cloud-aiplatform>=1.38"`. Got error: {e}""",
             )
 
-        if not (
+    if not (
             hasattr(vertexai, "preview") or hasattr(vertexai.preview, "language_models")
         ):
             raise VertexAIError(
                 status_code=400,
-                message="""Upgrade vertex ai. Run `pip install "google-cloud-aiplatform>=1.38"`""",
+                message="""Upgrade vertex ai. Run`pip install "google-cloud-aiplatform>=1.38"`""",
             )
         try:
             vertex_httpx_logic = VertexLLM()
 
-            access_token, project_id = vertex_httpx_logic._ensure_access_token(
+    access_token, project_id = vertex_httpx_logic._ensure_access_token(
                 credentials=vertex_credentials,
                 project_id=vertex_project,
                 custom_llm_provider="vertex_ai",
             )
 
-            openai_like_chat_completions = OpenAILikeChatHandler()
+    openai_like_chat_completions = OpenAILikeChatHandler()
             codestral_fim_completions = CodestralTextCompletion()
             anthropic_chat_completions = AnthropicChatCompletion()
 
-            ## CONSTRUCT API BASE
+    ## CONSTRUCT API BASE
             stream: bool = optional_params.get("stream", False) or False
 
-            optional_params["stream"] = stream
+    optional_params["stream"] = stream
 
-            if "llama" in model or "deepseek-ai" in model:
+    if "llama" in model or "deepseek-ai" in model:
                 partner = VertexPartnerProvider.llama
             elif "mistral" in model or "codestral" in model:
                 partner = VertexPartnerProvider.mistralai
@@ -8525,7 +8546,7 @@ class VertexAIPartnerModels(VertexBase):
             else:
                 raise ValueError(f"Unknown partner model: {model}")
 
-            api_base = self.get_complete_vertex_url(
+    api_base = self.get_complete_vertex_url(
                 custom_api_base=api_base,
                 vertex_location=vertex_location,
                 vertex_project=vertex_project,
@@ -8535,10 +8556,10 @@ class VertexAIPartnerModels(VertexBase):
                 model=model,
             )
 
-            if "codestral" in model or "mistral" in model:
+    if "codestral" in model or "mistral" in model:
                 model = model.split("@")[0]
 
-            if "codestral" in model and litellm_params.get("text_completion") is True:
+    if "codestral" in model and litellm_params.get("text_completion") is True:
                 optional_params["model"] = model
                 text_completion_model_response = litellm.TextCompletionResponse(
                     stream=stream
@@ -8564,14 +8585,14 @@ class VertexAIPartnerModels(VertexBase):
                     headers = {}
                 headers.update({"Authorization": "Bearer {}".format(access_token)})
 
-                optional_params.update(
+    optional_params.update(
                     {
                         "anthropic_version": "vertex-2023-10-16",
                         "is_vertex_request": True,
                     }
                 )
 
-                return anthropic_chat_completions.completion(
+    return anthropic_chat_completions.completion(
                     model=model,
                     messages=messages,
                     api_base=api_base,
@@ -8628,14 +8649,16 @@ class VertexAIPartnerModels(VertexBase):
                 custom_endpoint=True,
             )
 
-        except Exception as e:
+    except Exception as e:
             if hasattr(e, "status_code"):
                 raise e
             raise VertexAIError(status_code=500, message=str(e))
+
 ```
 
 ## File: `llms/vertex_ai/vertex_embeddings/embedding_handler.py`
 ```
+
 from typing import Literal, Optional, Union
 
 import httpx
@@ -8654,7 +8677,6 @@ from litellm.types.llms.vertex_ai import *
 from litellm.types.utils import EmbeddingResponse
 
 from .types import *
-
 
 class VertexEmbedding(VertexBase):
     def __init__(self) -> None:
@@ -8701,11 +8723,11 @@ class VertexEmbedding(VertexBase):
                 extra_headers=extra_headers,
             )
 
-        should_use_v1beta1_features = self.is_using_v1beta1_features(
+    should_use_v1beta1_features = self.is_using_v1beta1_features(
             optional_params=optional_params
         )
 
-        _auth_header, vertex_project = self._ensure_access_token(
+    _auth_header, vertex_project = self._ensure_access_token(
             credentials=vertex_credentials,
             project_id=vertex_project,
             custom_llm_provider=custom_llm_provider,
@@ -8728,7 +8750,7 @@ class VertexEmbedding(VertexBase):
             input=input, optional_params=optional_params, model=model
         )
 
-        _client_params = {}
+    _client_params = {}
         if timeout:
             _client_params["timeout"] = timeout
         if client is None or not isinstance(client, HTTPHandler):
@@ -8746,7 +8768,7 @@ class VertexEmbedding(VertexBase):
             },
         )
 
-        try:
+    try:
             response = client.post(url=api_base, headers=headers, json=vertex_request)  # type: ignore
             response.raise_for_status()
         except httpx.HTTPStatusError as err:
@@ -8755,19 +8777,19 @@ class VertexEmbedding(VertexBase):
         except httpx.TimeoutException:
             raise VertexAIError(status_code=408, message="Timeout error occurred.")
 
-        _json_response = response.json()
+    _json_response = response.json()
         ## LOGGING POST-CALL
         logging_obj.post_call(
             input=input, api_key=None, original_response=_json_response
         )
 
-        model_response = (
+    model_response = (
             litellm.vertexAITextEmbeddingConfig.transform_vertex_response_to_openai(
                 response=_json_response, model=model, model_response=model_response
             )
         )
 
-        return model_response
+    return model_response
 
     async def async_embedding(
         self,
@@ -8818,7 +8840,7 @@ class VertexEmbedding(VertexBase):
             input=input, optional_params=optional_params, model=model
         )
 
-        _async_client_params = {}
+    _async_client_params = {}
         if timeout:
             _async_client_params["timeout"] = timeout
         if client is None or not isinstance(client, AsyncHTTPHandler):
@@ -8838,7 +8860,7 @@ class VertexEmbedding(VertexBase):
             },
         )
 
-        try:
+    try:
             response = await client.post(api_base, headers=headers, json=vertex_request)  # type: ignore
             response.raise_for_status()
         except httpx.HTTPStatusError as err:
@@ -8847,23 +8869,25 @@ class VertexEmbedding(VertexBase):
         except httpx.TimeoutException:
             raise VertexAIError(status_code=408, message="Timeout error occurred.")
 
-        _json_response = response.json()
+    _json_response = response.json()
         ## LOGGING POST-CALL
         logging_obj.post_call(
             input=input, api_key=None, original_response=_json_response
         )
 
-        model_response = (
+    model_response = (
             litellm.vertexAITextEmbeddingConfig.transform_vertex_response_to_openai(
                 response=_json_response, model=model, model_response=model_response
             )
         )
 
-        return model_response
+    return model_response
+
 ```
 
 ## File: `llms/vertex_ai/vertex_embeddings/transformation.py`
 ```
+
 import types
 from typing import List, Literal, Optional, Union
 
@@ -8872,7 +8896,6 @@ from pydantic import BaseModel
 from litellm.types.utils import EmbeddingResponse, Usage
 
 from .types import *
-
 
 class VertexAITextEmbeddingConfig(BaseModel):
     """
@@ -8898,7 +8921,7 @@ class VertexAITextEmbeddingConfig(BaseModel):
     ] = None
     title: Optional[str] = None
 
-    def __init__(
+    def__init__(
         self,
         auto_truncate: Optional[bool] = None,
         task_type: Optional[
@@ -8947,7 +8970,7 @@ class VertexAITextEmbeddingConfig(BaseModel):
             if param == "dimensions":
                 optional_params["outputDimensionality"] = value
 
-        if "input_type" in kwargs:
+    if "input_type" in kwargs:
             optional_params["task_type"] = kwargs.pop("input_type")
         return optional_params, kwargs
 
@@ -8960,7 +8983,7 @@ class VertexAITextEmbeddingConfig(BaseModel):
     def map_special_auth_params(self, non_default_params: dict, optional_params: dict):
         mapped_params = self.get_mapped_special_auth_params()
 
-        for param, value in non_default_params.items():
+    for param, value in non_default_params.items():
             if param in mapped_params:
                 optional_params[mapped_params[param]] = value
         return optional_params
@@ -8976,24 +8999,24 @@ class VertexAITextEmbeddingConfig(BaseModel):
                 input, optional_params, model
             )
 
-        vertex_request: VertexEmbeddingRequest = VertexEmbeddingRequest()
+    vertex_request: VertexEmbeddingRequest = VertexEmbeddingRequest()
         vertex_text_embedding_input_list: List[TextEmbeddingInput] = []
         task_type: Optional[TaskType] = optional_params.get("task_type")
         title = optional_params.get("title")
 
-        if isinstance(input, str):
+    if isinstance(input, str):
             input = [input]  # Convert single string to list for uniform processing
 
-        for text in input:
+    for text in input:
             embedding_input = self.create_embedding_input(
                 content=text, task_type=task_type, title=title
             )
             vertex_text_embedding_input_list.append(embedding_input)
 
-        vertex_request["instances"] = vertex_text_embedding_input_list
+    vertex_request["instances"] = vertex_text_embedding_input_list
         vertex_request["parameters"] = EmbeddingParameters(**optional_params)
 
-        return vertex_request
+    return vertex_request
 
     def _transform_openai_request_to_fine_tuned_embedding_request(
         self, input: Union[list, str], optional_params: dict, model: str
@@ -9001,40 +9024,26 @@ class VertexAITextEmbeddingConfig(BaseModel):
         """
         Transforms an openai request to a vertex fine-tuned embedding request.
 
-        Vertex Doc: https://console.cloud.google.com/vertex-ai/model-garden?hl=en&project=adroit-crow-413218&pageState=(%22galleryStateKey%22:(%22f%22:(%22g%22:%5B%5D,%22o%22:%5B%5D),%22s%22:%22%22))
+    Vertex Doc: https://console.cloud.google.com/vertex-ai/model-garden?hl=en&project=adroit-crow-413218&pageState=(%22galleryStateKey%22:(%22f%22:(%22g%22:%5B%5D,%22o%22:%5B%5D),%22s%22:%22%22))
         Sample Request:
 
-        ```json
-        {
-            "instances" : [
-                {
-                "inputs": "How would the Future of AI in 10 Years look?",
-                "parameters": {
-                    "max_new_tokens": 128,
-                    "temperature": 1.0,
-                    "top_p": 0.9,
-                    "top_k": 10
-                }
-                }
-            ]
-        }
-        ```
+    ``json         {             "instances" : [                 {                 "inputs": "How would the Future of AI in 10 Years look?",                 "parameters": {                     "max_new_tokens": 128,                     "temperature": 1.0,                     "top_p": 0.9,                     "top_k": 10                 }                 }             ]         }         ``
         """
         vertex_request: VertexEmbeddingRequest = VertexEmbeddingRequest()
         vertex_text_embedding_input_list: List[TextEmbeddingFineTunedInput] = []
         if isinstance(input, str):
             input = [input]  # Convert single string to list for uniform processing
 
-        for text in input:
+    for text in input:
             embedding_input = TextEmbeddingFineTunedInput(inputs=text)
             vertex_text_embedding_input_list.append(embedding_input)
 
-        vertex_request["instances"] = vertex_text_embedding_input_list
+    vertex_request["instances"] = vertex_text_embedding_input_list
         vertex_request["parameters"] = TextEmbeddingFineTunedParameters(
             **optional_params
         )
 
-        return vertex_request
+    return vertex_request
 
     def create_embedding_input(
         self,
@@ -9045,14 +9054,14 @@ class VertexAITextEmbeddingConfig(BaseModel):
         """
         Creates a TextEmbeddingInput object.
 
-        Vertex requires a List of TextEmbeddingInput objects. This helper function creates a single TextEmbeddingInput object.
+    Vertex requires a List of TextEmbeddingInput objects. This helper function creates a single TextEmbeddingInput object.
 
-        Args:
+    Args:
             content (str): The content to be embedded.
             task_type (Optional[TaskType]): The type of task to be performed".
             title (Optional[str]): The title of the document to be embedded
 
-        Returns:
+    Returns:
             TextEmbeddingInput: A TextEmbeddingInput object.
         """
         text_embedding_input = TextEmbeddingInput(content=content)
@@ -9073,9 +9082,9 @@ class VertexAITextEmbeddingConfig(BaseModel):
                 response, model, model_response
             )
 
-        _predictions = response["predictions"]
+    _predictions = response["predictions"]
 
-        embedding_response = []
+    embedding_response = []
         input_tokens: int = 0
         for idx, element in enumerate(_predictions):
             embedding = element["embeddings"]
@@ -9088,7 +9097,7 @@ class VertexAITextEmbeddingConfig(BaseModel):
             )
             input_tokens += embedding["statistics"]["token_count"]
 
-        model_response.object = "list"
+    model_response.object = "list"
         model_response.data = embedding_response
         model_response.model = model
         usage = Usage(
@@ -9105,11 +9114,11 @@ class VertexAITextEmbeddingConfig(BaseModel):
         """
         _predictions = response["predictions"]
 
-        embedding_response = []
+    embedding_response = []
         # For fine-tuned models, we don't get token counts in the response
         input_tokens = 0
 
-        for idx, embedding_values in enumerate(_predictions):
+    for idx, embedding_values in enumerate(_predictions):
             embedding_response.append(
                 {
                     "object": "embedding",
@@ -9120,7 +9129,7 @@ class VertexAITextEmbeddingConfig(BaseModel):
                 }
             )
 
-        model_response.object = "list"
+    model_response.object = "list"
         model_response.data = embedding_response
         model_response.model = model
         usage = Usage(
@@ -9128,17 +9137,18 @@ class VertexAITextEmbeddingConfig(BaseModel):
         )
         setattr(model_response, "usage", usage)
         return model_response
+
 ```
 
 ## File: `llms/vertex_ai/vertex_embeddings/types.py`
 ```
+
 """
 Types for Vertex Embeddings Requests
 """
 
 from enum import Enum
 from typing import List, Optional, TypedDict, Union
-
 
 class TaskType(str, Enum):
     RETRIEVAL_QUERY = "RETRIEVAL_QUERY"
@@ -9150,18 +9160,17 @@ class TaskType(str, Enum):
     FACT_VERIFICATION = "FACT_VERIFICATION"
     CODE_RETRIEVAL_QUERY = "CODE_RETRIEVAL_QUERY"
 
-
 class TextEmbeddingInput(TypedDict, total=False):
     content: str
     task_type: Optional[TaskType]
     title: Optional[str]
 
-
 # Fine-tuned models require a different input format
+
 # Ref: https://console.cloud.google.com/vertex-ai/model-garden?hl=en&project=adroit-crow-413218&pageState=(%22galleryStateKey%22:(%22f%22:(%22g%22:%5B%5D,%22o%22:%5B%5D),%22s%22:%22%22))
+
 class TextEmbeddingFineTunedInput(TypedDict, total=False):
     inputs: str
-
 
 class TextEmbeddingFineTunedParameters(TypedDict, total=False):
     max_new_tokens: Optional[int]
@@ -9169,35 +9178,47 @@ class TextEmbeddingFineTunedParameters(TypedDict, total=False):
     top_p: Optional[float]
     top_k: Optional[int]
 
-
 class EmbeddingParameters(TypedDict, total=False):
     auto_truncate: Optional[bool]
     output_dimensionality: Optional[int]
-
 
 class VertexEmbeddingRequest(TypedDict, total=False):
     instances: Union[List[TextEmbeddingInput], List[TextEmbeddingFineTunedInput]]
     parameters: Optional[Union[EmbeddingParameters, TextEmbeddingFineTunedParameters]]
 
-
 # Example usage:
+
 # example_request: VertexEmbeddingRequest = {
-#     "instances": [
-#         {
-#             "content": "I would like embeddings for this text!",
-#             "task_type": "RETRIEVAL_DOCUMENT",
-#             "title": "document title"
-#         }
-#     ],
-#     "parameters": {
-#         "auto_truncate": True,
-#         "output_dimensionality": None
-#     }
+
+# "instances": [
+
+# {
+
+# "content": "I would like embeddings for this text!",
+
+# "task_type": "RETRIEVAL_DOCUMENT",
+
+# "title": "document title"
+
 # }
+
+# ],
+
+# "parameters": {
+
+# "auto_truncate": True,
+
+# "output_dimensionality": None
+
+# }
+
+# }
+
 ```
 
 ## File: `llms/vertex_ai/vertex_llm_base.py`
 ```
+
 """
 Base Vertex, Google AI Studio LLM Class
 
@@ -9226,7 +9247,6 @@ if TYPE_CHECKING:
     from google.auth.credentials import Credentials as GoogleCredentialsObject
 else:
     GoogleCredentialsObject = Any
-
 
 class VertexBase:
     def __init__(self) -> None:
@@ -9261,7 +9281,7 @@ class VertexBase:
                     os.getcwd(),
                 )
 
-                try:
+    try:
                     if os.path.exists(credentials):
                         json_obj = json.load(open(credentials))
                     else:
@@ -9279,7 +9299,7 @@ class VertexBase:
                     "Invalid credentials type: {}".format(type(credentials))
                 )
 
-            # Check if the JSON object contains Workload Identity Federation configuration
+    # Check if the JSON object contains Workload Identity Federation configuration
             if "type" in json_obj and json_obj["type"] == "external_account":
                 # If environment_id key contains "aws" value it corresponds to an AWS config file
                 credential_source = json_obj.get("credential_source", {})
@@ -9308,7 +9328,7 @@ class VertexBase:
                     scopes=["https://www.googleapis.com/auth/cloud-platform"],
                 )
 
-            if project_id is None:
+    if project_id is None:
                 project_id = getattr(creds, "project_id", None)
         else:
             creds, creds_project_id = self._credentials_from_default_auth(
@@ -9317,47 +9337,47 @@ class VertexBase:
             if project_id is None:
                 project_id = creds_project_id
 
-        self.refresh_auth(creds)
+    self.refresh_auth(creds)
 
-        if not project_id:
+    if not project_id:
             raise ValueError("Could not resolve project_id")
 
-        if not isinstance(project_id, str):
+    if not isinstance(project_id, str):
             raise TypeError(
                 f"Expected project_id to be a str but got {type(project_id)}"
             )
 
-        return creds, project_id
+    return creds, project_id
 
     # Google Auth Helpers -- extracted for mocking purposes in tests
     def _credentials_from_identity_pool(self, json_obj):
         from google.auth import identity_pool
 
-        return identity_pool.Credentials.from_info(json_obj)
+    return identity_pool.Credentials.from_info(json_obj)
 
     def _credentials_from_identity_pool_with_aws(self, json_obj):
         from google.auth import aws
 
-        return aws.Credentials.from_info(json_obj)
+    return aws.Credentials.from_info(json_obj)
 
     def _credentials_from_authorized_user(self, json_obj, scopes):
         import google.oauth2.credentials
 
-        return google.oauth2.credentials.Credentials.from_authorized_user_info(
+    return google.oauth2.credentials.Credentials.from_authorized_user_info(
             json_obj, scopes=scopes
         )
 
     def _credentials_from_service_account(self, json_obj, scopes):
         import google.oauth2.service_account
 
-        return google.oauth2.service_account.Credentials.from_service_account_info(
+    return google.oauth2.service_account.Credentials.from_service_account_info(
             json_obj, scopes=scopes
         )
 
     def _credentials_from_default_auth(self, scopes):
         import google.auth as google_auth
 
-        return google_auth.default(scopes=scopes)
+    return google_auth.default(scopes=scopes)
 
     def get_default_vertex_location(self) -> str:
         return "us-central1"
@@ -9385,7 +9405,7 @@ class VertexBase:
     ) -> str:
         """Return the base url for the vertex partner models"""
 
-        api_base = api_base or f"https://{vertex_location}-aiplatform.googleapis.com"
+    api_base = api_base or f"https://{vertex_location}-aiplatform.googleapis.com"
         if partner == VertexPartnerProvider.llama:
             return f"{api_base}/v1/projects/{vertex_project}/locations/{vertex_location}/endpoints/openapi/chat/completions"
         elif partner == VertexPartnerProvider.mistralai:
@@ -9426,12 +9446,12 @@ class VertexBase:
             api_base=api_base,
         )
 
-        if len(default_api_base.split(":")) > 1:
+    if len(default_api_base.split(":")) > 1:
             endpoint = default_api_base.split(":")[-1]
         else:
             endpoint = ""
 
-        _, api_base = self._check_custom_proxy(
+    _, api_base = self._check_custom_proxy(
             api_base=custom_api_base,
             custom_llm_provider="vertex_ai",
             gemini_api_key=None,
@@ -9447,7 +9467,7 @@ class VertexBase:
             Request,  # type: ignore[import-untyped]
         )
 
-        credentials.refresh(Request())
+    credentials.refresh(Request())
 
     def _ensure_access_token(
         self,
@@ -9472,9 +9492,9 @@ class VertexBase:
         """
         VertexAI only supports ContextCaching on v1beta1
 
-        use this helper to decide if request should be sent to v1 or v1beta1
+    use this helper to decide if request should be sent to v1 or v1beta1
 
-        Returns v1beta1 if context caching is enabled
+    Returns v1beta1 if context caching is enabled
         Returns v1 in all other cases
         """
         if "cached_content" in optional_params:
@@ -9496,7 +9516,7 @@ class VertexBase:
         """
         for cloudflare ai gateway - https://github.com/BerriAI/litellm/issues/4317
 
-        ## Returns
+    ## Returns
         - (auth_header, url) - Tuple[Optional[str], str]
         """
         if api_base:
@@ -9504,7 +9524,7 @@ class VertexBase:
                 url = "{}:{}".format(api_base, endpoint)
                 if gemini_api_key is None:
                     raise ValueError(
-                        "Missing gemini_api_key, please set `GEMINI_API_KEY`"
+                        "Missing gemini_api_key, please set`GEMINI_API_KEY`"
                     )
                 auth_header = (
                     gemini_api_key  # cloudflare expects api key as bearer token
@@ -9512,7 +9532,7 @@ class VertexBase:
             else:
                 url = "{}:{}".format(api_base, endpoint)
 
-            if stream is True:
+    if stream is True:
                 url = url + "?alt=sse"
         return auth_header, url
 
@@ -9533,9 +9553,9 @@ class VertexBase:
         """
         Internal function. Returns the token and url for the call.
 
-        Handles logic if it's google ai studio vs. vertex ai.
+    Handles logic if it's google ai studio vs. vertex ai.
 
-        Returns
+    Returns
             token, url
         """
         if custom_llm_provider == "gemini":
@@ -9552,7 +9572,7 @@ class VertexBase:
                 model=model,
             )
 
-            ### SET RUNTIME ENDPOINT ###
+    ### SET RUNTIME ENDPOINT ###
             version: Literal["v1beta1", "v1"] = (
                 "v1beta1" if should_use_v1beta1_features is True else "v1"
             )
@@ -9565,7 +9585,7 @@ class VertexBase:
                 vertex_api_version=version,
             )
 
-        return self._check_custom_proxy(
+    return self._check_custom_proxy(
             api_base=api_base,
             auth_header=auth_header,
             custom_llm_provider=custom_llm_provider,
@@ -9583,25 +9603,25 @@ class VertexBase:
         """
         Get access token and project id
 
-        1. Check if credentials are already in self._credentials_project_mapping
+    1. Check if credentials are already in self._credentials_project_mapping
         2. If not, load credentials and add to self._credentials_project_mapping
         3. Check if loaded credentials have expired
         4. If expired, refresh credentials
         5. Return access token and project id
         """
 
-        # Convert dict credentials to string for caching
+    # Convert dict credentials to string for caching
         cache_credentials = (
             json.dumps(credentials) if isinstance(credentials, dict) else credentials
         )
         credential_cache_key = (cache_credentials, project_id)
         _credentials: Optional[GoogleCredentialsObject] = None
 
-        verbose_logger.debug(
+    verbose_logger.debug(
             f"Checking cached credentials for project_id: {project_id}"
         )
 
-        if credential_cache_key in self._credentials_project_mapping:
+    if credential_cache_key in self._credentials_project_mapping:
             verbose_logger.debug(
                 f"Cached credentials found for project_id: {project_id}."
             )
@@ -9621,12 +9641,12 @@ class VertexBase:
                 credential_project_id,
             )
 
-        else:
+    else:
             verbose_logger.debug(
                 f"Credential cache key not found for project_id: {project_id}, loading new credentials"
             )
 
-            try:
+    try:
                 _credentials, credential_project_id = self.load_auth(
                     credentials=credentials, project_id=project_id
                 )
@@ -9636,7 +9656,7 @@ class VertexBase:
                 )
                 raise e
 
-            if _credentials is None:
+    if _credentials is None:
                 raise ValueError(
                     "Could not resolve credentials - either dynamically or from environment, for project_id: {}".format(
                         project_id
@@ -9648,7 +9668,7 @@ class VertexBase:
                 credential_project_id,
             )
 
-        ## VALIDATE CREDENTIALS
+    ## VALIDATE CREDENTIALS
         verbose_logger.debug(f"Validating credentials for project_id: {project_id}")
         if (
             project_id is None
@@ -9664,11 +9684,11 @@ class VertexBase:
                     credential_project_id,
                 )
 
-        # Check if credentials are None before accessing attributes
+    # Check if credentials are None before accessing attributes
         if _credentials is None:
             raise ValueError("Credentials are None after loading")
 
-        if _credentials.expired:
+    if _credentials.expired:
             verbose_logger.debug(
                 f"Credentials expired, refreshing for project_id: {project_id}"
             )
@@ -9678,7 +9698,7 @@ class VertexBase:
                 credential_project_id,
             )
 
-        ## VALIDATION STEP
+    ## VALIDATION STEP
         if _credentials.token is None or not isinstance(_credentials.token, str):
             raise ValueError(
                 "Could not resolve credentials token. Got None or non-string token - {}".format(
@@ -9686,10 +9706,10 @@ class VertexBase:
                 )
             )
 
-        if project_id is None:
+    if project_id is None:
             raise ValueError("Could not resolve project_id")
 
-        return _credentials.token, project_id
+    return _credentials.token, project_id
 
     async def _ensure_access_token_async(
         self,
@@ -9724,7 +9744,7 @@ class VertexBase:
         if extra_headers is not None:
             headers.update(extra_headers)
 
-        return headers
+    return headers
 
     @staticmethod
     def get_vertex_ai_project(litellm_params: dict) -> Optional[str]:
@@ -9752,10 +9772,12 @@ class VertexBase:
             or get_secret_str("VERTEXAI_LOCATION")
             or get_secret_str("VERTEX_LOCATION")
         )
+
 ```
 
 ## File: `llms/vertex_ai/vertex_model_garden/main.py`
 ```
+
 """
 API Handler for calling Vertex AI Model Garden Models
 
@@ -9770,7 +9792,6 @@ response = litellm.completion(
 
 Sent to this route when `model` is in the format `vertex_ai/openai/{MODEL_ID}`
 
-
 Vertex Documentation for using the OpenAI /chat/completions endpoint: https://github.com/GoogleCloudPlatform/vertex-ai-samples/blob/main/notebooks/community/model_garden/model_garden_pytorch_llama3_deployment.ipynb
 """
 
@@ -9783,7 +9804,6 @@ from litellm.utils import ModelResponse
 from ..common_utils import VertexAIError
 from ..vertex_llm_base import VertexBase
 
-
 def create_vertex_url(
     vertex_location: str,
     vertex_project: str,
@@ -9794,7 +9814,6 @@ def create_vertex_url(
     """Return the base url for the vertex garden models"""
     #  f"https://{self.endpoint.location}-aiplatform.googleapis.com/v1beta1/projects/{PROJECT_ID}/locations/{self.endpoint.location}"
     return f"https://{vertex_location}-aiplatform.googleapis.com/v1beta1/projects/{vertex_project}/locations/{vertex_location}/endpoints/{model}"
-
 
 class VertexAIModelGardenModels(VertexBase):
     def __init__(self) -> None:
@@ -9824,41 +9843,41 @@ class VertexAIModelGardenModels(VertexBase):
         """
         Handles calling Vertex AI Model Garden Models in OpenAI compatible format
 
-        Sent to this route when `model` is in the format `vertex_ai/openai/{MODEL_ID}`
+    Sent to this route when`model` is in the format `vertex_ai/openai/{MODEL_ID}`
         """
         try:
             import vertexai
 
-            from litellm.llms.openai_like.chat.handler import OpenAILikeChatHandler
+    from litellm.llms.openai_like.chat.handler import OpenAILikeChatHandler
             from litellm.llms.vertex_ai.gemini.vertex_and_google_ai_studio_gemini import (
                 VertexLLM,
             )
         except Exception as e:
             raise VertexAIError(
                 status_code=400,
-                message=f"""vertexai import failed please run `pip install -U "google-cloud-aiplatform>=1.38"`. Got error: {e}""",
+                message=f"""vertexai import failed please run`pip install -U "google-cloud-aiplatform>=1.38"`. Got error: {e}""",
             )
 
-        if not (
+    if not (
             hasattr(vertexai, "preview") or hasattr(vertexai.preview, "language_models")
         ):
             raise VertexAIError(
                 status_code=400,
-                message="""Upgrade vertex ai. Run `pip install "google-cloud-aiplatform>=1.38"`""",
+                message="""Upgrade vertex ai. Run`pip install "google-cloud-aiplatform>=1.38"`""",
             )
         try:
             model = model.replace("openai/", "")
             vertex_httpx_logic = VertexLLM()
 
-            access_token, project_id = vertex_httpx_logic._ensure_access_token(
+    access_token, project_id = vertex_httpx_logic._ensure_access_token(
                 credentials=vertex_credentials,
                 project_id=vertex_project,
                 custom_llm_provider="vertex_ai",
             )
 
-            openai_like_chat_completions = OpenAILikeChatHandler()
+    openai_like_chat_completions = OpenAILikeChatHandler()
 
-            ## CONSTRUCT API BASE
+    ## CONSTRUCT API BASE
             stream: bool = optional_params.get("stream", False) or False
             optional_params["stream"] = stream
             default_api_base = create_vertex_url(
@@ -9868,12 +9887,12 @@ class VertexAIModelGardenModels(VertexBase):
                 model=model,
             )
 
-            if len(default_api_base.split(":")) > 1:
+    if len(default_api_base.split(":")) > 1:
                 endpoint = default_api_base.split(":")[-1]
             else:
                 endpoint = ""
 
-            _, api_base = self._check_custom_proxy(
+    _, api_base = self._check_custom_proxy(
                 api_base=api_base,
                 custom_llm_provider="vertex_ai",
                 gemini_api_key=None,
@@ -9902,6 +9921,9 @@ class VertexAIModelGardenModels(VertexBase):
                 custom_llm_provider="vertex_ai",
             )
 
-        except Exception as e:
+    except Exception as e:
             raise VertexAIError(status_code=500, message=str(e))
+
+```
+
 ```

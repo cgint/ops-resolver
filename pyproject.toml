@@ -23,4 +23,5 @@ dev = [
     "pytest",
     "ruff>=0.12.5",
     "types-Pygments",
+    "types-networkx",
 ] 

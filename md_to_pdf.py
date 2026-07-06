@@ -7,6 +7,19 @@
 # ]
 # requires-python = ">=3.11"
 # ///
+#
+# Note for macOS/Homebrew:
+# WeasyPrint needs native libraries (e.g. glib/pango/cairo). On this machine they
+# were already installed via Homebrew, but `uv run ./md_to_pdf.py ...` could not
+# find them until the Homebrew lib path was exposed.
+# Working invocation:
+#   DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run ./md_to_pdf.py input.md -o output.pdf
+#
+# Note on usefulness for AI/agent analysis:
+# This script mainly improves presentation/sharing for humans. It does not make a
+# page more complete for an agent if the PDF is generated from the same Markdown/
+# HTML source; for parsing/searching, the original Markdown/HTML is usually better.
+#
 
 import argparse
 import os

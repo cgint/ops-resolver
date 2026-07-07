@@ -40,13 +40,28 @@ if [ -f "$SCRIPT_DIR/.env" ]; then
 fi
 
 if [ "$CHECK_ENV_VARS" -eq 1 ]; then
+    echo
+    echo "Checking environment variables ..."
     missing_env_vars=()
-    [ -z "${GENIE_KEY:-}" ] && missing_env_vars+=("GENIE_KEY")
-    [ -z "${ATTL_EMAIL:-}" ] && missing_env_vars+=("ATTL_EMAIL")
-    [ -z "${ATTL_KEY:-}" ] && missing_env_vars+=("ATTL_KEY")
+    for var in GENIE_KEY ATTL_EMAIL ATTL_KEY; do
+        if [ -n "${!var:-}" ]; then
+            if [ "$PRINT_EMOJI" -eq 1 ]; then
+                echo "  🟢 $var"
+            else
+                echo "  OK $var"
+            fi
+        else
+            if [ "$PRINT_EMOJI" -eq 1 ]; then
+                echo "  🔴 $var"
+            else
+                echo "  MISSING $var"
+            fi
+            missing_env_vars+=("$var")
+        fi
+    done
 
     if [ ${#missing_env_vars[@]} -gt 0 ]; then
-        echo "Missing required env vars (${missing_env_vars[*]}). See file .env.example for instructions on how to get them."
+        echo "Missing env vars (${missing_env_vars[*]}). See file .env.example for instructions on how to get them."
         echo
         if [ -f "$SCRIPT_DIR/.env.example" ]; then
             echo " -- example .env file --"
